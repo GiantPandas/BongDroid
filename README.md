@@ -31,7 +31,7 @@ and the game falls back to local scores.)
 | Device | Action |
 | --- | --- |
 | Keyboard | `A`/`D` or `←`/`→` move · `Space`/`W`/`↑` jump · `X`/`J` energy blaster · `P`/`Esc` pause · `M` mute |
-| Mouse | click = jump · right-click = energy blaster (menus are point-and-click) |
+| Mouse | move = aim reticle · left-click = aimed blaster · right-click = jump |
 | Gamepad | stick/d-pad move · `A` jump · `X`/`B`/`RT` blaster · `Start` pause · d-pad + `A` navigate menus |
 
 Jump is variable-height (release early for a short hop), with coyote time and jump

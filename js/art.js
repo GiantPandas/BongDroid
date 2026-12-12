@@ -515,10 +515,14 @@ export function drawBongdroid(ctx, p, t) {
   ctx.arc(w / 2 + 4, 33.5, 1.6, 0, Math.PI * 2);
   ctx.fill();
 
-  // --- arm (swings opposite the legs; points forward when firing the blaster) ---
+  // --- arm (swings opposite the legs; points at the aim angle when firing) ---
   let armSwing = 0;
-  if (p.shootTimer > 0) armSwing = -1.5;
-  else if (moving && !inAir) armSwing = Math.sin(legPhase + Math.PI) * 0.5;
+  if (p.shootTimer > 0) {
+    // arm hangs down at +90deg in local space; rotate it onto the aim angle
+    const aim = p.aimAngle || 0;
+    const local = Math.atan2(Math.sin(aim), Math.cos(aim) * (p.facing || 1));
+    armSwing = Math.max(-2.3, Math.min(0.8, local - Math.PI / 2));
+  } else if (moving && !inAir) armSwing = Math.sin(legPhase + Math.PI) * 0.5;
   else if (inAir) armSwing = -0.9;
   ctx.save();
   ctx.translate(w - 8, 24);
@@ -1012,22 +1016,46 @@ export function drawPedestal(ctx, x, groundY) {
 
 // ---------- projectiles ----------
 
-/** Bongdroid's energy blaster bolt. */
+/** Bongdroid's energy blaster bolt (flies along any angle). */
 export function drawBolt(ctx, b) {
   ctx.save();
-  const dir = b.vx >= 0 ? 1 : -1;
+  ctx.translate(b.x, b.y);
+  ctx.rotate(Math.atan2(b.vy || 0, b.vx || 1));
   // trail
   ctx.fillStyle = 'rgba(255,84,112,0.30)';
-  const tx = dir > 0 ? b.x - b.w / 2 - 12 : b.x + b.w / 2;
-  ctx.fillRect(tx, b.y - 1.5, 12, 3);
+  ctx.fillRect(-b.w / 2 - 12, -1.5, 12, 3);
   // body
   glow(ctx, P.neonRedBright, 12);
   ctx.fillStyle = P.neonRedBright;
-  rr(ctx, b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, b.h / 2);
+  rr(ctx, -b.w / 2, -b.h / 2, b.w, b.h, b.h / 2);
   ctx.fill();
   noGlow(ctx);
   ctx.fillStyle = 'rgba(255,255,255,0.95)';
-  rr(ctx, b.x - b.w / 2 + 3, b.y - 1, b.w - 6, 2, 1);
+  rr(ctx, -b.w / 2 + 3, -1, b.w - 6, 2, 1);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Mouse aim reticle: pulsing neon crosshair. */
+export function drawReticle(ctx, x, y, t) {
+  const pulse = 1 + 0.12 * Math.sin(t * 6);
+  ctx.save();
+  glow(ctx, P.neonRedBright, 10);
+  ctx.strokeStyle = P.neonRedBright;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(x, y, 9 * pulse, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x - 15, y); ctx.lineTo(x - 5, y);
+  ctx.moveTo(x + 5, y); ctx.lineTo(x + 15, y);
+  ctx.moveTo(x, y - 15); ctx.lineTo(x, y - 5);
+  ctx.moveTo(x, y + 5); ctx.lineTo(x, y + 15);
+  ctx.stroke();
+  noGlow(ctx);
+  ctx.fillStyle = P.white;
+  ctx.beginPath();
+  ctx.arc(x, y, 1.6, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }

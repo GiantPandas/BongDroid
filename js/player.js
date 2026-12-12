@@ -38,6 +38,8 @@ export class Player {
     this.giggle = 0;
     // blaster arm pose timer (set by main.js when firing)
     this.shootTimer = 0;
+    // world angle of the last aimed shot (for the arm pose)
+    this.aimAngle = 0;
   }
 
   /**

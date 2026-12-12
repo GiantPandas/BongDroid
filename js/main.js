@@ -51,6 +51,7 @@ class Game {
     this.orbs = [];
     this.crew = [];
     this._shootCooldown = 0;
+    this._cursorHidden = false;
     this._submitting = false;
 
     this._setupMenuScene();
@@ -284,20 +285,25 @@ class Game {
 
   // ---------- blaster ----------
 
-  _fireBolt() {
+  _fireBolt(dx, dy) {
     const p = this.player;
-    const dir = p.facing;
     p.shootTimer = 0.18;
     this.bolts.push({
-      x: p.centerX + dir * 24,
-      y: p.y + 24,
+      x: p.centerX + dx * 22,
+      y: p.y + 32 + dy * 22,
       w: 16,
       h: 6,
-      vx: dir * BOLT_SPEED,
+      vx: dx * BOLT_SPEED,
+      vy: dy * BOLT_SPEED,
       life: 1.1,
     });
     this.audio.play('blaster');
-    this.particles.sparks(p.centerX + dir * 30, p.y + 24, 4, PALETTE.neonRedBright);
+    this.particles.sparks(p.centerX + dx * 30, p.y + 32 + dy * 30, 4, PALETTE.neonRedBright);
+  }
+
+  /** Mouse reticle position in world space. */
+  _aimWorld() {
+    return { x: this.camera.x + this.input.mouse.x, y: this.camera.y + this.input.mouse.y };
   }
 
   _updateBolts(dt) {
@@ -306,6 +312,7 @@ class Game {
       const b = this.bolts[i];
       b.life -= dt;
       b.x += b.vx * dt;
+      b.y += (b.vy || 0) * dt;
       let dead = b.life <= 0;
       const bRect = { x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h };
 
@@ -530,6 +537,7 @@ class Game {
     const midX = (this.player.centerX + bb.x + bb.w / 2) / 2;
     this.camera.follow(midX, this.player.y + this.player.h / 2, 0, dt);
     this.camera.updateShake(dt);
+    this.particles.update(dt);
 
     // Bluntborg hops free of the cage
     if (t < 1.4) {
@@ -692,13 +700,26 @@ class Game {
     this.stats.elapsed += dt;
 
     updateMovingSolids(level, this.t);
+    this.particles.update(dt);
     this.player.update(dt, input, level, { audio: this.audio, particles: this.particles });
 
-    // --- energy blaster ---
+    // --- energy blaster: mouse fires at the reticle, keys fire straight ahead ---
     this._shootCooldown -= dt;
     if (input.shootHeld && this._shootCooldown <= 0) {
       this._shootCooldown = BOLT_COOLDOWN;
-      this._fireBolt();
+      let dx = this.player.facing;
+      let dy = 0;
+      if (input.mouseShoot && this.input.mouse.active) {
+        const aim = this._aimWorld();
+        const mx = this.player.centerX;
+        const my = this.player.y + 32;
+        const len = Math.hypot(aim.x - mx, aim.y - my) || 1;
+        dx = (aim.x - mx) / len;
+        dy = (aim.y - my) / len;
+        if (Math.abs(dx) > 0.15) this.player.facing = dx > 0 ? 1 : -1;
+        this.player.aimAngle = Math.atan2(dy, dx);
+      }
+      this._fireBolt(dx, dy);
     }
     this._updateBolts(dt);
     this._updateOrbs(dt);
@@ -862,6 +883,17 @@ class Game {
     this.particles.draw(ctx);
     for (const hz of level.hazards) if (hz.type === 'laser') Art.drawLaser(ctx, hz, this.t);
 
+    // mouse aim reticle (world space) + hide the OS cursor while playing
+    if (this.state === 'playing' && this.input.mouse.active) {
+      const aim = this._aimWorld();
+      Art.drawReticle(ctx, aim.x, aim.y, this.t);
+    }
+    const hideCursor = this.state === 'playing' && this.input.mouse.active;
+    if (hideCursor !== this._cursorHidden) {
+      this._cursorHidden = hideCursor;
+      this.canvas.style.cursor = hideCursor ? 'none' : 'default';
+    }
+
     ctx.restore();
 
     // finale disco wash (screen space, additive)
@@ -946,6 +978,7 @@ class Game {
         jumpPressed: first ? this._carry.jump : false,
         shootHeld: s.shootHeld,
         shootPressed: first ? this._carry.shoot : false,
+        mouseShoot: s.mouseShoot,
         pausePressed: first ? this._carry.pause : false,
         mutePressed: first ? this._carry.mute : false,
       });
@@ -986,7 +1019,8 @@ class Game {
     window.__errors = [];
     window.onerror = (msg, _src, line) => { window.__errors.push(`${msg} @${line}`); };
     window.addEventListener('unhandledrejection', (e) => window.__errors.push(`promise: ${e.reason}`));
-    const mode = new URLSearchParams(location.search).get('autotest') || 'run';
+    let mode = new URLSearchParams(location.search).get('autotest') || 'run';
+    if (mode === '1' || mode === 'true') mode = 'run'; // ?autotest=1 alias
     this._auto = { frame: 0, done: false, mode };
     this.startRun();
     if (mode === 'party') {
@@ -1013,6 +1047,12 @@ class Game {
       this.stats.lives = 1;
       this.player.x = 1920; // onto the spike strip
       this.player.y = GROUND_Y - this.player.h;
+    }
+    if (mode === 'run') {
+      // park the reticle on screen so headless shots show the aim UI
+      this.input.mouse.active = true;
+      this.input.mouse.x = 820;
+      this.input.mouse.y = 480;
     }
   }
 

@@ -23,9 +23,16 @@ export class Input {
     this.canvas = canvas;
 
     this.held = new Set();          // currently held keyboard codes
-    this.mouseJumpQueued = false;   // click this frame
-    this.mouseShootQueued = false;  // right-click this frame
     this.gamepadConnected = false;
+
+    // Mouse: position in canvas (VIEW) space for aiming, plus button states.
+    // Left button shoots at the reticle, right button jumps.
+    this.mouse = {
+      x: 640, y: 360,
+      active: false,   // true once the mouse has moved over the canvas
+      leftDown: false,
+      rightDown: false,
+    };
 
     // Per-frame snapshot (filled by update()).
     this.state = {
@@ -34,6 +41,7 @@ export class Input {
       jumpPressed: false,
       shootHeld: false,
       shootPressed: false,
+      mouseShoot: false,
       pausePressed: false,
       mutePressed: false,
       menuUp: false,
@@ -57,11 +65,25 @@ export class Input {
       this.held.add(e.code);
     });
     window.addEventListener('keyup', (e) => this.held.delete(e.code));
-    window.addEventListener('blur', () => this.held.clear());
+    window.addEventListener('blur', () => {
+      this.held.clear();
+      this.mouse.leftDown = false;
+      this.mouse.rightDown = false;
+    });
 
     canvas.addEventListener('mousedown', (e) => {
-      if (e.button === 0) this.mouseJumpQueued = true;
-      if (e.button === 2) this.mouseShootQueued = true;
+      if (e.button === 0) this.mouse.leftDown = true;
+      if (e.button === 2) this.mouse.rightDown = true;
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) this.mouse.leftDown = false;
+      if (e.button === 2) this.mouse.rightDown = false;
+    });
+    canvas.addEventListener('mousemove', (e) => {
+      const r = canvas.getBoundingClientRect();
+      this.mouse.x = (e.clientX - r.left) * (canvas.width / r.width);
+      this.mouse.y = (e.clientY - r.top) * (canvas.height / r.height);
+      this.mouse.active = true;
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -121,14 +143,15 @@ export class Input {
 
     // --- merge ---
     s.moveX = moveX !== 0 ? moveX : padMoveX;
-    const jumpHeld = jumpHeldKb || jumpHeldPad || this.mouseJumpQueued;
-    const shootHeld = this._anyHeld(KEY_SHOOT) || shootHeldPad || this.mouseShootQueued;
+    const jumpHeld = jumpHeldKb || jumpHeldPad || this.mouse.rightDown;
+    const shootHeld = this._anyHeld(KEY_SHOOT) || shootHeldPad || this.mouse.leftDown;
     const pauseHeld = pauseHeldKb || pauseHeldPad;
 
     s.jumpHeld = jumpHeld;
     s.jumpPressed = jumpHeld && !this._prevJumpHeld;
     s.shootHeld = shootHeld;
     s.shootPressed = shootHeld && !this._prevShootHeld;
+    s.mouseShoot = this.mouse.leftDown;
     s.pausePressed = pauseHeld && !this._prevPauseHeld;
     s.mutePressed = mutePressedKb;
 
@@ -147,8 +170,6 @@ export class Input {
     this._prevMenuDown = menuDown;
     this._prevConfirm = confirm;
     this._prevBack = back;
-    this.mouseJumpQueued = false;
-    this.mouseShootQueued = false;
   }
 
   /**
