@@ -1,0 +1,12 @@
+{
+  "name": "bongdroid",
+  "version": "1.0.0",
+  "description": "Bongdroid: Reunion Run - a neon 2D side-scrolling platformer (vanilla JS + canvas, zero dependencies)",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server/leaderboard.js",
+    "check": "node scripts/check.js",
+    "test": "node scripts/test.js"
+  }
+}

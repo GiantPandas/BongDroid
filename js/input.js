@@ -1,0 +1,169 @@
+// Unified input: keyboard, mouse and gamepad -> one per-frame state snapshot.
+//
+// All "was*Pressed" flags are edge-triggered and recomputed once per frame by
+// update(), so game code can read them freely without clearing anything.
+
+const KEY_LEFT = new Set(['ArrowLeft', 'KeyA']);
+const KEY_RIGHT = new Set(['ArrowRight', 'KeyD']);
+const KEY_JUMP = new Set(['Space', 'KeyW', 'ArrowUp', 'KeyZ']);
+const KEY_PAUSE = new Set(['Escape', 'KeyP']);
+const KEY_MUTE = new Set(['KeyM']);
+
+// Prevent the page from scrolling on space/arrows.
+const PREVENT = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+
+const DEADZONE = 0.18;
+
+export class Input {
+  /**
+   * @param {HTMLCanvasElement} canvas click-to-jump is bound to this element
+   */
+  constructor(canvas) {
+    this.canvas = canvas;
+
+    this.held = new Set();          // currently held keyboard codes
+    this.mouseJumpQueued = false;   // click this frame
+    this.gamepadConnected = false;
+
+    // Per-frame snapshot (filled by update()).
+    this.state = {
+      moveX: 0,
+      jumpHeld: false,
+      jumpPressed: false,
+      pausePressed: false,
+      mutePressed: false,
+      menuUp: false,
+      menuDown: false,
+      menuLeft: false,
+      menuRight: false,
+      menuConfirm: false,
+      menuBack: false,
+    };
+
+    this._prevJumpHeld = false;
+    this._prevPauseHeld = false;
+    this._prevMenuUp = false;
+    this._prevMenuDown = false;
+    this._prevConfirm = false;
+    this._prevBack = false;
+
+    window.addEventListener('keydown', (e) => {
+      if (PREVENT.has(e.code)) e.preventDefault();
+      this.held.add(e.code);
+    });
+    window.addEventListener('keyup', (e) => this.held.delete(e.code));
+    window.addEventListener('blur', () => this.held.clear());
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (e.button === 0) this.mouseJumpQueued = true;
+    });
+
+    window.addEventListener('gamepadconnected', () => { this.gamepadConnected = true; });
+    window.addEventListener('gamepaddisconnected', () => { this.gamepadConnected = false; });
+  }
+
+  _anyHeld(set) {
+    for (const code of set) if (this.held.has(code)) return true;
+    return false;
+  }
+
+  /** Call once per rendered frame, before the game consumes state. */
+  update() {
+    const s = this.state;
+
+    // --- keyboard ---
+    let moveX = 0;
+    if (this._anyHeld(KEY_LEFT)) moveX -= 1;
+    if (this._anyHeld(KEY_RIGHT)) moveX += 1;
+    const jumpHeldKb = this._anyHeld(KEY_JUMP);
+    const pauseHeldKb = this._anyHeld(KEY_PAUSE);
+    const mutePressedKb = this._consumeKeydown(KEY_MUTE);
+
+    // --- gamepad (standard mapping) ---
+    let padMoveX = 0;
+    let jumpHeldPad = false;
+    let pauseHeldPad = false;
+    let menuUp = false, menuDown = false, menuLeft = false, menuRight = false;
+    let confirm = false, back = false;
+
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let gp = null;
+    for (const p of pads) if (p && p.connected) { gp = p; break; }
+    if (gp) {
+      this.gamepadConnected = true;
+      const ax = gp.axes && gp.axes.length > 0 ? gp.axes[0] : 0;
+      if (Math.abs(ax) > DEADZONE) padMoveX = ax;
+      const b = (i) => !!(gp.buttons && gp.buttons[i] && gp.buttons[i].pressed);
+      if (b(14)) menuLeft = true;    // d-pad left
+      if (b(15)) menuRight = true;   // d-pad right
+      if (b(12)) menuUp = true;
+      if (b(13)) menuDown = true;
+      if (b(0)) confirm = true;      // A
+      if (b(1)) back = true;         // B
+      jumpHeldPad = b(0) || b(2) || b(3); // A / X / Y all jump
+      pauseHeldPad = b(9);           // Start
+      // d-pad also steers in-game
+      if (b(14)) padMoveX -= 1;
+      if (b(15)) padMoveX += 1;
+      padMoveX = Math.max(-1, Math.min(1, padMoveX));
+    } else {
+      this.gamepadConnected = false;
+    }
+
+    // --- merge ---
+    s.moveX = moveX !== 0 ? moveX : padMoveX;
+    const jumpHeld = jumpHeldKb || jumpHeldPad || this.mouseJumpQueued;
+    const pauseHeld = pauseHeldKb || pauseHeldPad;
+
+    s.jumpHeld = jumpHeld;
+    s.jumpPressed = jumpHeld && !this._prevJumpHeld;
+    s.pausePressed = pauseHeld && !this._prevPauseHeld;
+    s.mutePressed = mutePressedKb;
+
+    s.menuUp = menuUp && !this._prevMenuUp;
+    s.menuDown = menuDown && !this._prevMenuDown;
+    s.menuLeft = menuLeft;
+    s.menuRight = menuRight;
+    s.menuConfirm = confirm && !this._prevConfirm;
+    s.menuBack = back && !this._prevBack;
+
+    // Stash for next frame's edge detection.
+    this._prevJumpHeld = jumpHeld;
+    this._prevPauseHeld = pauseHeld;
+    this._prevMenuUp = menuUp;
+    this._prevMenuDown = menuDown;
+    this._prevConfirm = confirm;
+    this._prevBack = back;
+    this.mouseJumpQueued = false;
+  }
+
+  /**
+   * KeyM is treated as a pure press event (not held): we watch keydown events
+   * through a small queue so a single tap always registers once.
+   */
+  _consumeKeydown(set) {
+    // The keydown listener adds codes to this.held; for "press" semantics we
+    // track a separate transient set filled by keydown events.
+    for (const code of set) {
+      if (this._pressedOnce && this._pressedOnce.has(code)) {
+        this._pressedOnce.delete(code);
+        return true;
+      }
+    }
+    return false;
+  }
+}
+
+// Wire the transient "pressed once" set (press semantics for M etc.).
+Input.prototype._initPressQueue = function () {
+  this._pressedOnce = new Set();
+  window.addEventListener('keydown', (e) => {
+    if (!e.repeat) this._pressedOnce.add(e.code);
+  });
+};
+
+export function createInput(canvas) {
+  const input = new Input(canvas);
+  input._initPressQueue();
+  return input;
+}

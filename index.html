@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bongdroid: Reunion Run</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230a0812'/><rect x='8' y='10' width='16' height='12' rx='3' fill='%23ff2244'/><rect x='11' y='14' width='4' height='3' rx='1' fill='%230a0812'/><rect x='17' y='14' width='4' height='3' rx='1' fill='%230a0812'/></svg>">
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="game" width="1280" height="720"></canvas>
+    <div id="fx-overlay"></div>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div id="hud-left">
+        <div class="hud-label">SCORE</div>
+        <div id="hud-score">0</div>
+      </div>
+      <div id="hud-center">
+        <div id="hud-progress">
+          <div id="hud-progress-fill"></div>
+          <div id="hud-progress-mark"></div>
+        </div>
+        <div id="hud-progress-icons"><span class="p-icon p-bong">&#9679;</span><span class="p-icon p-blunt">&#9679;</span></div>
+      </div>
+      <div id="hud-right">
+        <div class="hud-label">CHASSIS</div>
+        <div id="hud-lives"></div>
+        <div id="hud-pad" class="hidden">&#127918;</div>
+        <div id="hud-mute" class="hidden">MUTED</div>
+      </div>
+    </div>
+
+    <!-- SCREENS -->
+    <div id="screens">
+
+      <section id="screen-menu" class="screen">
+        <div class="panel panel-menu">
+          <h1 class="title">BONGDROID</h1>
+          <div class="subtitle">&#9473; REUNION RUN &#9473;</div>
+          <p class="tagline">One very stoned robot. One very long way home.<br>Get past the little security droids &mdash; Bluntborg is waiting.</p>
+          <div class="btn-col">
+            <button id="btn-start" class="btn btn-primary">START RUN</button>
+            <button id="btn-leaderboard" class="btn">LEADERBOARD</button>
+            <button id="btn-controls" class="btn">CONTROLS</button>
+          </div>
+          <div id="controls-panel" class="hidden">
+            <div class="controls-grid">
+              <div class="ctrl-head">KEYBOARD</div>
+              <div>A / D or &#8592; &#8594; &mdash; move</div>
+              <div>Space / W / &#8593; &mdash; jump</div>
+              <div>P or Esc &mdash; pause</div>
+              <div>M &mdash; mute</div>
+              <div class="ctrl-head">MOUSE</div>
+              <div>Click &mdash; jump</div>
+              <div class="ctrl-head">GAMEPAD</div>
+              <div>Stick / D-pad &mdash; move</div>
+              <div>A &mdash; jump</div>
+              <div>Start &mdash; pause</div>
+            </div>
+          </div>
+          <div class="footer-note">v1.0 &middot; procedural neon edition &middot; keyboard + mouse + gamepad</div>
+        </div>
+      </section>
+
+      <section id="screen-leaderboard" class="screen hidden">
+        <div class="panel">
+          <h2 class="screen-title">LEADERBOARD</h2>
+          <div id="lb-source" class="lb-source"></div>
+          <ol id="lb-list" class="lb-list"></ol>
+          <div class="btn-col">
+            <button id="btn-lb-back" class="btn">BACK</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-pause" class="screen hidden">
+        <div class="panel">
+          <h2 class="screen-title">PAUSED</h2>
+          <div class="btn-col">
+            <button id="btn-resume" class="btn btn-primary">RESUME</button>
+            <button id="btn-restart" class="btn">RESTART RUN</button>
+            <button id="btn-quit" class="btn">QUIT TO MENU</button>
+          </div>
+          <div class="footer-note">P / Esc resume &middot; M mute</div>
+        </div>
+      </section>
+
+      <section id="screen-gameover" class="screen hidden">
+        <div class="panel">
+          <h2 class="screen-title title-hurt">CHASSIS OFFLINE</h2>
+          <p class="tagline">The little droids got you this time.</p>
+          <div class="score-line">FINAL SCORE <span id="go-score" class="score-value">0</span></div>
+          <form id="go-form" class="name-form">
+            <input id="go-name" type="text" maxlength="16" placeholder="CALLSIGN" autocomplete="off" spellcheck="false">
+            <button type="submit" class="btn">SAVE SCORE</button>
+          </form>
+          <div id="go-lb" class="hidden">
+            <ol id="go-lb-list" class="lb-list"></ol>
+          </div>
+          <div class="btn-col">
+            <button id="btn-go-retry" class="btn btn-primary">RUN IT BACK</button>
+            <button id="btn-go-menu" class="btn">MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-results" class="screen hidden">
+        <div class="panel">
+          <h2 class="screen-title title-party">REUNION PROTOCOL COMPLETE</h2>
+          <p class="tagline">Bongdroid &amp; Bluntborg: lit up and logged in.</p>
+          <div id="tally" class="tally"></div>
+          <div class="score-line total-line">TOTAL <span id="res-total" class="score-value">0</span></div>
+          <form id="res-form" class="name-form">
+            <input id="res-name" type="text" maxlength="16" placeholder="CALLSIGN" autocomplete="off" spellcheck="false">
+            <button type="submit" class="btn">SAVE SCORE</button>
+          </form>
+          <div id="res-lb" class="hidden">
+            <ol id="res-lb-list" class="lb-list"></ol>
+          </div>
+          <div class="btn-col">
+            <button id="btn-res-retry" class="btn btn-primary">RUN IT BACK</button>
+            <button id="btn-res-menu" class="btn">MENU</button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <div id="toast" class="hidden"></div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
