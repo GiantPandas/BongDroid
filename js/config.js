@@ -53,6 +53,9 @@ export const GAME = {
  */
 export const MUSIC = {
   tracks: ['music/jazz-droid-1.ogg', 'music/jazz-droid-2.ogg'],
+  // Same tracks as mp3: browsers that can't decode Vorbis (Safari/iOS) play
+  // these instead. Keep them in sync when you change the playlist.
+  fallbackTracks: ['music/jazz-droid-1.mp3', 'music/jazz-droid-2.mp3'],
   volume: 0.45,          // background level under the SFX
   duckVolume: 0.12,      // while paused
 };

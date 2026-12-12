@@ -14,6 +14,7 @@ const KEY_MUTE = new Set(['KeyM']);
 const PREVENT = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 const DEADZONE = 0.18;
+const AIM_DEADZONE = 0.25;   // right stick needs a bit more slack than walking
 
 export class Input {
   /**
@@ -44,6 +45,10 @@ export class Input {
       mouseShoot: false,
       pausePressed: false,
       mutePressed: false,
+      aimX: 0,                // right-stick aim vector (normalized, deadzoned)
+      aimY: 0,
+      aimActive: false,       // stick is off its deadzone this frame
+      padGesture: false,      // any pad button pressed this frame (audio-unlock attempt)
       menuUp: false,
       menuDown: false,
       menuLeft: false,
@@ -59,6 +64,7 @@ export class Input {
     this._prevMenuDown = false;
     this._prevConfirm = false;
     this._prevBack = false;
+    this._prevPadAny = false;
 
     window.addEventListener('keydown', (e) => {
       if (PREVENT.has(e.code)) e.preventDefault();
@@ -116,6 +122,12 @@ export class Input {
     let menuUp = false, menuDown = false, menuLeft = false, menuRight = false;
     let confirm = false, back = false;
 
+    // aim + gesture flags are per-frame: reset, then let the right stick re-enable
+    s.aimActive = false;
+    s.aimX = 0;
+    s.aimY = 0;
+    s.padGesture = false;
+
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp = null;
     for (const p of pads) if (p && p.connected) { gp = p; break; }
@@ -123,6 +135,22 @@ export class Input {
       this.gamepadConnected = true;
       const ax = gp.axes && gp.axes.length > 0 ? gp.axes[0] : 0;
       if (Math.abs(ax) > DEADZONE) padMoveX = ax;
+      // Right stick aims the blaster (standard mapping: axes 2/3).
+      const rx = gp.axes && gp.axes.length > 2 ? gp.axes[2] : 0;
+      const ry = gp.axes && gp.axes.length > 3 ? gp.axes[3] : 0;
+      const mag = Math.hypot(rx, ry);
+      if (mag > AIM_DEADZONE) {
+        s.aimActive = true;
+        s.aimX = rx / mag;
+        s.aimY = ry / mag;
+      }
+      // A pad press is not a real browser "user gesture", but trying is free:
+      // browsers that do count it will start the music here.
+      let anyBtn = false;
+      if (gp.buttons) for (const btn of gp.buttons) if (btn.pressed) { anyBtn = true; break; }
+      s.padGesture = anyBtn && !this._prevPadAny;
+      this._prevPadAny = anyBtn;
+
       const b = (i) => !!(gp.buttons && gp.buttons[i] && gp.buttons[i].pressed);
       if (b(14)) menuLeft = true;    // d-pad left
       if (b(15)) menuRight = true;   // d-pad right
@@ -139,6 +167,7 @@ export class Input {
       padMoveX = Math.max(-1, Math.min(1, padMoveX));
     } else {
       this.gamepadConnected = false;
+      this._prevPadAny = false;
     }
 
     // --- merge ---

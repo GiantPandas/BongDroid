@@ -14,7 +14,11 @@ export class MusicPlayer {
    * @param {object} opts { volume, duckVolume, disabled }
    */
   constructor(tracks, opts = {}) {
-    this.tracks = (tracks || []).filter(Boolean);
+    // Safari/iOS can't decode Vorbis: point them at the mp3 copies instead of
+    // going silent. If nothing is playable, flag `failed` so main.js falls
+    // back to the synthesized sequencer.
+    const list = this._supportsOgg(tracks) ? tracks : (opts.fallbackTracks || []);
+    this.tracks = (list || []).filter(Boolean);
     this.volume = opts.volume ?? 0.45;
     this.duckVolume = opts.duckVolume ?? 0.12;
     this.disabled = !!opts.disabled;
@@ -30,7 +34,19 @@ export class MusicPlayer {
     this.el = null;
     this._fadeTimer = null;
 
+    if (!this.disabled && this.tracks.length === 0) this.failed = true;
     if (!this.disabled && this.tracks.length > 0) this._createEl();
+  }
+
+  /** Can this browser decode Vorbis in an Ogg container? */
+  _supportsOgg(tracks) {
+    if (!tracks || tracks.length === 0) return true;
+    try {
+      const a = document.createElement('audio');
+      return !!a.canPlayType('audio/ogg; codecs="vorbis"');
+    } catch {
+      return true;
+    }
   }
 
   _createEl() {

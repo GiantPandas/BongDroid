@@ -32,7 +32,7 @@ and the game falls back to local scores.)
 | --- | --- |
 | Keyboard | `A`/`D` or `←`/`→` move · `Space`/`W`/`↑` jump · `X`/`J` energy blaster · `P`/`Esc` pause · `M` mute |
 | Mouse | move = aim reticle · left-click = aimed blaster · right-click = jump |
-| Gamepad | stick/d-pad move · `A` jump · `X`/`B`/`RT` blaster · `Start` pause · d-pad + `A` navigate menus |
+| Gamepad | left stick/d-pad move · **right stick = aim** · `A` jump · `X`/`B`/`RT` aimed blaster · `Start` pause · d-pad + `A` navigate menus |
 
 Jump is variable-height (release early for a short hop), with coyote time and jump
 buffering, so it feels forgiving. The **energy blaster** zaps droids from a distance
@@ -65,6 +65,7 @@ Drop audio files into `music/` and list them in `js/config.js`:
 ```js
 export const MUSIC = {
   tracks: ['music/jazz-droid-1.ogg', 'music/jazz-droid-2.ogg'],
+  fallbackTracks: ['music/jazz-droid-1.mp3', 'music/jazz-droid-2.mp3'],
   volume: 0.45,
   duckVolume: 0.12,
 };
@@ -74,8 +75,13 @@ export const MUSIC = {
   switches fade in gently and duck to 12% while paused.
 - The **volume slider** on the menu scales music *and* SFX together, and is saved
   between sessions (`localStorage`).
-- `.ogg` plays in Chrome/Firefox/Edge. Safari can't decode Vorbis — there the game
-  automatically falls back to the built-in synthesized music, so nobody gets silence.
+- `.ogg` plays in Chrome/Firefox/Edge. Safari/iOS can't decode Vorbis, so identical
+  `.mp3` copies in `music/` are used there automatically; if a browser could play
+  neither, the built-in synthesized sequencer takes over. Nobody gets silence.
+- **No sound until one click or keypress** — every browser blocks audio until the
+  page receives a real user gesture, and gamepad buttons don't count. A controller-only
+  player gets a one-time toast explaining this; one tap of any key or the mouse and
+  the soundtrack starts for the whole session.
 - Any format the browser supports works (`.mp3`, `.m4a`, `.wav`, `.flac`); just
   add the extension's MIME type in `server/leaderboard.js` if you use the local server.
 

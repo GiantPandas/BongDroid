@@ -32,6 +32,7 @@ class Game {
     this.music = new MusicPlayer(MUSIC.tracks, {
       volume: MUSIC.volume,
       duckVolume: MUSIC.duckVolume,
+      fallbackTracks: MUSIC.fallbackTracks, // mp3 copies for browsers without Ogg
       disabled: this._autoMode, // headless smoke tests skip the 5 MB of audio
     });
     this.particles = new Particles();
@@ -52,6 +53,8 @@ class Game {
     this.crew = [];
     this._shootCooldown = 0;
     this._cursorHidden = false;
+    this._musicHintT = 0;
+    this._musicHinted = false;
     this._submitting = false;
 
     this._setupMenuScene();
@@ -114,7 +117,7 @@ class Game {
     this.state = 'menu';
     this.hud.setVisible(false);
     this.screens.show('menu');
-    this.music.setMode('menu');
+    this._setMusic('menu');
   }
 
   /** The chili-dog crew only exists on the final stage (they guard the cage area). */
@@ -304,6 +307,16 @@ class Game {
   /** Mouse reticle position in world space. */
   _aimWorld() {
     return { x: this.camera.x + this.input.mouse.x, y: this.camera.y + this.input.mouse.y };
+  }
+
+  /** Gamepad reticle: fixed reach along the right-stick vector. */
+  _padAimPoint() {
+    const s = this.input.state;
+    const reach = 240;
+    return {
+      x: this.player.centerX + s.aimX * reach,
+      y: this.player.y + 32 + s.aimY * reach,
+    };
   }
 
   _updateBolts(dt) {
@@ -703,13 +716,20 @@ class Game {
     this.particles.update(dt);
     this.player.update(dt, input, level, { audio: this.audio, particles: this.particles });
 
-    // --- energy blaster: mouse fires at the reticle, keys fire straight ahead ---
+    // --- energy blaster: right stick aims, else mouse at the reticle, else straight ---
+    if (input.aimActive && Math.abs(input.aimX) > 0.15) {
+      this.player.facing = input.aimX > 0 ? 1 : -1;
+    }
     this._shootCooldown -= dt;
     if (input.shootHeld && this._shootCooldown <= 0) {
       this._shootCooldown = BOLT_COOLDOWN;
       let dx = this.player.facing;
       let dy = 0;
-      if (input.mouseShoot && this.input.mouse.active) {
+      if (input.aimActive) {
+        dx = input.aimX;
+        dy = input.aimY;
+        this.player.aimAngle = Math.atan2(dy, dx);
+      } else if (input.mouseShoot && this.input.mouse.active) {
         const aim = this._aimWorld();
         const mx = this.player.centerX;
         const my = this.player.y + 32;
@@ -883,10 +903,16 @@ class Game {
     this.particles.draw(ctx);
     for (const hz of level.hazards) if (hz.type === 'laser') Art.drawLaser(ctx, hz, this.t);
 
-    // mouse aim reticle (world space) + hide the OS cursor while playing
-    if (this.state === 'playing' && this.input.mouse.active) {
-      const aim = this._aimWorld();
-      Art.drawReticle(ctx, aim.x, aim.y, this.t);
+    // aim reticle (world space): right stick beats mouse; hide the OS cursor
+    // only while playing with the mouse.
+    if (this.state === 'playing') {
+      if (this.input.state.aimActive) {
+        const aim = this._padAimPoint();
+        Art.drawReticle(ctx, aim.x, aim.y, this.t);
+      } else if (this.input.mouse.active) {
+        const aim = this._aimWorld();
+        Art.drawReticle(ctx, aim.x, aim.y, this.t);
+      }
     }
     const hideCursor = this.state === 'playing' && this.input.mouse.active;
     if (hideCursor !== this._cursorHidden) {
@@ -959,6 +985,20 @@ class Game {
     this.input.update();
     const s = this.input.state;
 
+    // A pad press is not a real browser gesture, but browsers that do count it
+    // will start audio here; the rest get the hint toast below.
+    if (s.padGesture) {
+      this.audio.ensure();
+      this.music.unlock();
+    }
+    if (!this._musicHinted && !this.music.started && !this.music.failed && !this._autoMode) {
+      this._musicHintT += dtReal;
+      if (this._musicHintT > 2.5) {
+        this._musicHinted = true;
+        this.screens.toast('Browser rule: one click or keypress starts the music');
+      }
+    }
+
     // autotest scripted input (opt-in via ?autotest)
     if (this._auto && !this._auto.done) this._autotestInput(s);
 
@@ -979,6 +1019,9 @@ class Game {
         shootHeld: s.shootHeld,
         shootPressed: first ? this._carry.shoot : false,
         mouseShoot: s.mouseShoot,
+        aimX: s.aimX,
+        aimY: s.aimY,
+        aimActive: s.aimActive,
         pausePressed: first ? this._carry.pause : false,
         mutePressed: first ? this._carry.mute : false,
       });

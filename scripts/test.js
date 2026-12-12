@@ -176,7 +176,7 @@ console.log('music:');
 
 test('every background music track file exists', () => {
   assert(MUSIC.tracks.length >= 1, 'no tracks configured');
-  for (const t of MUSIC.tracks) {
+  for (const t of [...MUSIC.tracks, ...(MUSIC.fallbackTracks || [])]) {
     const full = path.join(ROOT, t);
     const st = statSync(full); // throws if missing
     assert(st.size > 10_000, `${t} looks too small (${st.size} bytes)`);
