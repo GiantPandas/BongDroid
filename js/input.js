@@ -6,6 +6,7 @@
 const KEY_LEFT = new Set(['ArrowLeft', 'KeyA']);
 const KEY_RIGHT = new Set(['ArrowRight', 'KeyD']);
 const KEY_JUMP = new Set(['Space', 'KeyW', 'ArrowUp', 'KeyZ']);
+const KEY_SHOOT = new Set(['KeyX', 'KeyJ']);
 const KEY_PAUSE = new Set(['Escape', 'KeyP']);
 const KEY_MUTE = new Set(['KeyM']);
 
@@ -23,6 +24,7 @@ export class Input {
 
     this.held = new Set();          // currently held keyboard codes
     this.mouseJumpQueued = false;   // click this frame
+    this.mouseShootQueued = false;  // right-click this frame
     this.gamepadConnected = false;
 
     // Per-frame snapshot (filled by update()).
@@ -30,6 +32,8 @@ export class Input {
       moveX: 0,
       jumpHeld: false,
       jumpPressed: false,
+      shootHeld: false,
+      shootPressed: false,
       pausePressed: false,
       mutePressed: false,
       menuUp: false,
@@ -41,6 +45,7 @@ export class Input {
     };
 
     this._prevJumpHeld = false;
+    this._prevShootHeld = false;
     this._prevPauseHeld = false;
     this._prevMenuUp = false;
     this._prevMenuDown = false;
@@ -56,7 +61,9 @@ export class Input {
 
     canvas.addEventListener('mousedown', (e) => {
       if (e.button === 0) this.mouseJumpQueued = true;
+      if (e.button === 2) this.mouseShootQueued = true;
     });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     window.addEventListener('gamepadconnected', () => { this.gamepadConnected = true; });
     window.addEventListener('gamepaddisconnected', () => { this.gamepadConnected = false; });
@@ -82,6 +89,7 @@ export class Input {
     // --- gamepad (standard mapping) ---
     let padMoveX = 0;
     let jumpHeldPad = false;
+    let shootHeldPad = false;
     let pauseHeldPad = false;
     let menuUp = false, menuDown = false, menuLeft = false, menuRight = false;
     let confirm = false, back = false;
@@ -100,7 +108,8 @@ export class Input {
       if (b(13)) menuDown = true;
       if (b(0)) confirm = true;      // A
       if (b(1)) back = true;         // B
-      jumpHeldPad = b(0) || b(2) || b(3); // A / X / Y all jump
+      jumpHeldPad = b(0) || b(3);    // A or Y jump
+      shootHeldPad = b(2) || b(1) || (gp.buttons[7] && gp.buttons[7].value > 0.4); // X / B / RT shoot
       pauseHeldPad = b(9);           // Start
       // d-pad also steers in-game
       if (b(14)) padMoveX -= 1;
@@ -113,10 +122,13 @@ export class Input {
     // --- merge ---
     s.moveX = moveX !== 0 ? moveX : padMoveX;
     const jumpHeld = jumpHeldKb || jumpHeldPad || this.mouseJumpQueued;
+    const shootHeld = this._anyHeld(KEY_SHOOT) || shootHeldPad || this.mouseShootQueued;
     const pauseHeld = pauseHeldKb || pauseHeldPad;
 
     s.jumpHeld = jumpHeld;
     s.jumpPressed = jumpHeld && !this._prevJumpHeld;
+    s.shootHeld = shootHeld;
+    s.shootPressed = shootHeld && !this._prevShootHeld;
     s.pausePressed = pauseHeld && !this._prevPauseHeld;
     s.mutePressed = mutePressedKb;
 
@@ -129,12 +141,14 @@ export class Input {
 
     // Stash for next frame's edge detection.
     this._prevJumpHeld = jumpHeld;
+    this._prevShootHeld = shootHeld;
     this._prevPauseHeld = pauseHeld;
     this._prevMenuUp = menuUp;
     this._prevMenuDown = menuDown;
     this._prevConfirm = confirm;
     this._prevBack = back;
     this.mouseJumpQueued = false;
+    this.mouseShootQueued = false;
   }
 
   /**

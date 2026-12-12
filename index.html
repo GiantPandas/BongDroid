@@ -17,6 +17,7 @@
       <div id="hud-left">
         <div class="hud-label">SCORE</div>
         <div id="hud-score">0</div>
+        <div id="hud-stage">STAGE 1/3</div>
       </div>
       <div id="hud-center">
         <div id="hud-progress">
@@ -40,31 +41,38 @@
         <div class="panel panel-menu">
           <h1 class="title">BONGDROID</h1>
           <div class="subtitle">&#9473; REUNION RUN &#9473;</div>
-          <p class="tagline">One very stoned robot. One very long way home.<br>Get past the little security droids &mdash; Bluntborg is waiting.</p>
+          <p class="tagline">One very stoned robot. Three stages. One giant boss standing between him and Bluntborg.</p>
           <div class="btn-col">
             <button id="btn-start" class="btn btn-primary">START RUN</button>
             <button id="btn-leaderboard" class="btn">LEADERBOARD</button>
             <button id="btn-controls" class="btn">CONTROLS</button>
+          </div>
+          <div class="volume-row">
+            <label class="hud-label" for="vol-slider">VOLUME</label>
+            <input type="range" id="vol-slider" min="0" max="100" step="1" value="70">
+            <span id="vol-value">70%</span>
           </div>
           <div id="controls-panel" class="hidden">
             <div class="controls-grid">
               <div class="ctrl-head">KEYBOARD</div>
               <div>A / D or &#8592; &#8594; &mdash; move</div>
               <div>Space / W / &#8593; &mdash; jump</div>
+              <div>X / J &mdash; energy blaster</div>
               <div>P or Esc &mdash; pause</div>
               <div>M &mdash; mute</div>
               <div class="ctrl-head">MOUSE</div>
               <div>Click &mdash; jump</div>
+              <div>Right-click &mdash; energy blaster</div>
               <div class="ctrl-head">GAMEPAD</div>
               <div>Stick / D-pad &mdash; move</div>
               <div>A &mdash; jump</div>
+              <div>X / B / RT &mdash; energy blaster</div>
               <div>Start &mdash; pause</div>
             </div>
           </div>
           <div class="footer-note">v1.0 &middot; procedural neon edition &middot; keyboard + mouse + gamepad</div>
         </div>
       </section>
-
       <section id="screen-leaderboard" class="screen hidden">
         <div class="panel">
           <h2 class="screen-title">LEADERBOARD</h2>

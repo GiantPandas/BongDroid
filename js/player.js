@@ -32,6 +32,12 @@ export class Player {
     this.blinkTimer = 2 + Math.random() * 3;
     this.blink = 0;
     this.dead = false;
+
+    // giggles: he gets the munchies AND the giggles
+    this.giggleTimer = 5 + Math.random() * 7;
+    this.giggle = 0;
+    // blaster arm pose timer (set by main.js when firing)
+    this.shootTimer = 0;
   }
 
   /**
@@ -52,6 +58,22 @@ export class Player {
       this.blinkTimer = 2.5 + Math.random() * 3.5;
     }
     if (this.blink > 0) this.blink -= dt;
+
+    // --- giggles: random fits of the hee-hee's ---
+    if (this.giggle > 0) this.giggle -= dt;
+    if (this.shootTimer > 0) this.shootTimer -= dt;
+    this.giggleTimer -= dt;
+    if (this.giggleTimer <= 0) {
+      this.giggleTimer = 7 + Math.random() * 9;
+      this.giggle = 0.9;
+      audio.play('giggle');
+      const idle = this.onGround && Math.abs(this.vx) < 30;
+      if (idle) this.vy = -230; // happy little hop when caught standing still
+      particles.scoreText(this.x + this.w / 2, this.y - 14, 'hee hee hee', '#ff5470');
+      for (let i = 0; i < 4; i++) {
+        particles.smokePuff(this.x + this.w / 2 + (Math.random() - 0.5) * 14, this.y + 8, false);
+      }
+    }
 
     // --- horizontal movement ---
     const dir = input.moveX;

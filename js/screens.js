@@ -18,6 +18,15 @@ export class Screens {
     this.controlsPanel = document.getElementById('controls-panel');
     this.toastEl = document.getElementById('toast');
 
+    // volume slider (menu) -> game.setVolume(0..1)
+    this.volSlider = document.getElementById('vol-slider');
+    this.volValue = document.getElementById('vol-value');
+    if (this.volSlider) {
+      this.volSlider.addEventListener('input', () => {
+        game.setVolume(Number(this.volSlider.value) / 100);
+      });
+    }
+
     this._bind('btn-start', () => game.startRun());
     this._bind('btn-leaderboard', () => game.showLeaderboard());
     this._bind('btn-controls', () => {

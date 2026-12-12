@@ -1,10 +1,15 @@
-// Logic smoke tests (no browser needed): level sanity, physics, leaderboard
-// sanitization, laser timing. Run: npm test
+// Logic smoke tests (no browser needed): level sanity for all three stages,
+// physics, leaderboard sanitization, laser timing, music files. Run: npm test
 
-import { buildLevel, isLaserOn, updateMovingSolids, LEVEL_W, LEVEL_H, GROUND_Y } from '../js/level.js';
+import { buildLevel, isLaserOn, updateMovingSolids, LEVEL_H, GROUND_Y } from '../js/level.js';
 import { moveAndCollide, overlap, rect } from '../js/physics.js';
 import { sanitizeName } from '../js/leaderboard.js';
-import { SCORE, GAME } from '../js/config.js';
+import { SCORE, GAME, MUSIC } from '../js/config.js';
+import { statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 let passed = 0;
 let failed = 0;
@@ -24,53 +29,73 @@ function assert(cond, msg) {
   if (!cond) throw new Error(msg || 'assertion failed');
 }
 
-console.log('level:');
+console.log('levels:');
 
-test('level has expected dimensions', () => {
-  const level = buildLevel();
-  assert(level.width === LEVEL_W, `width ${level.width}`);
-  assert(level.height === LEVEL_H, `height ${level.height}`);
-});
-
-test('spawn stands on the ground', () => {
-  const level = buildLevel();
-  assert(level.spawn.y + 60 === GROUND_Y, `spawn bottom ${level.spawn.y + 60}`);
-});
-
-test('all embers are above the ground line (never buried)', () => {
-  const level = buildLevel();
-  for (const em of level.embers) {
-    assert(em.y < GROUND_Y, `ember at y=${em.y}`);
-    assert(em.x > 0 && em.x < level.width, `ember x=${em.x}`);
+test('all three stages build with sane dimensions', () => {
+  for (let s = 0; s < 3; s++) {
+    const level = buildLevel(s);
+    assert(level.height === LEVEL_H, `stage ${s} height ${level.height}`);
+    assert(level.width > 4000, `stage ${s} width ${level.width}`);
+    assert(level.stage === s, `stage ${s} tagged ${level.stage}`);
+    assert(level.spawn.y + 60 === GROUND_Y, `stage ${s} spawn not on ground`);
   }
 });
 
-test('exactly one golden roach is hidden', () => {
-  const level = buildLevel();
-  const goldens = level.embers.filter((e) => e.golden);
-  assert(goldens.length === 1, `found ${goldens.length}`);
-});
-
-test('checkpoints sit on solid ground', () => {
-  const level = buildLevel();
-  for (const cp of level.checkpoints) {
-    const probe = rect(cp.x - 5, cp.groundY + 2, 10, 10);
-    const onGround = level.solids.some((s) => overlap(probe, s));
-    assert(onGround, `checkpoint at ${cp.x} has no ground under it`);
+test('every stage: embers are above the ground line (never buried)', () => {
+  for (let s = 0; s < 3; s++) {
+    const level = buildLevel(s);
+    for (const em of level.embers) {
+      assert(em.y < GROUND_Y, `stage ${s} ember at y=${em.y}`);
+      assert(em.x > 0 && em.x < level.width, `stage ${s} ember x=${em.x}`);
+    }
   }
 });
 
-test('enemies patrol within level bounds', () => {
-  const level = buildLevel();
-  for (const e of level.enemies) {
-    const min = e.min ?? e.minX;
-    const max = e.max ?? e.maxX;
-    assert(min >= 0 && max <= level.width, `enemy bounds ${min}..${max}`);
+test('every stage: exactly one golden roach is hidden', () => {
+  for (let s = 0; s < 3; s++) {
+    const level = buildLevel(s);
+    const goldens = level.embers.filter((e) => e.golden);
+    assert(goldens.length === 1, `stage ${s} found ${goldens.length}`);
   }
 });
 
-test('moving solids oscillate and report deltas', () => {
-  const level = buildLevel();
+test('every stage: checkpoints sit on solid ground', () => {
+  for (let s = 0; s < 3; s++) {
+    const level = buildLevel(s);
+    assert(level.checkpoints.length >= 1, `stage ${s} has no checkpoints`);
+    for (const cp of level.checkpoints) {
+      const probe = rect(cp.x - 5, cp.groundY + 2, 10, 10);
+      const onGround = level.solids.some((sol) => overlap(probe, sol));
+      assert(onGround, `stage ${s} checkpoint at ${cp.x} has no ground under it`);
+    }
+  }
+});
+
+test('every stage: enemies stay within level bounds', () => {
+  for (let s = 0; s < 3; s++) {
+    const level = buildLevel(s);
+    for (const e of level.enemies) {
+      assert(e.x >= 0 && e.x <= level.width, `stage ${s} enemy spawns at x=${e.x}`);
+      const min = e.min ?? e.minX;
+      const max = e.max ?? e.maxX;
+      if (min === undefined && max === undefined) continue; // hopbots/sentries don't patrol
+      assert(min >= 0 && max <= level.width, `stage ${s} enemy bounds ${min}..${max}`);
+    }
+  }
+});
+
+test('stages 1-2 end at a signal goal, stage 3 ends with the boss', () => {
+  assert(buildLevel(0).goal !== null, 'stage 1 needs a goal');
+  assert(buildLevel(1).goal !== null, 'stage 2 needs a goal');
+  const last = buildLevel(2);
+  assert(last.goal === null, 'stage 3 must not have a goal');
+  assert(last.boss && last.boss.type === 'boss', 'stage 3 needs the boss');
+  assert(last.cage && last.bluntborg && last.plazaTable, 'stage 3 needs cage/bluntborg/table');
+  assert(last.girls.length === 3, 'stage 3 needs the chili-dog crew');
+});
+
+test('stage 1 has exactly two moving platforms', () => {
+  const level = buildLevel(0);
   const movers = level.solids.filter((s) => s.type === 'moving');
   assert(movers.length === 2, `expected 2 movers, got ${movers.length}`);
   const before = movers.map((m) => ({ x: m.x, y: m.y }));
@@ -147,11 +172,23 @@ test('sanitizeName strips bad characters and caps length', () => {
   assert(sanitizeName("O'Brien-99.x") === "O'Brien-99.x", 'allowed chars kept');
 });
 
+console.log('music:');
+
+test('every background music track file exists', () => {
+  assert(MUSIC.tracks.length >= 1, 'no tracks configured');
+  for (const t of MUSIC.tracks) {
+    const full = path.join(ROOT, t);
+    const st = statSync(full); // throws if missing
+    assert(st.size > 10_000, `${t} looks too small (${st.size} bytes)`);
+  }
+});
+
 console.log('config:');
 
 test('score constants are sane', () => {
   assert(SCORE.ember > 0 && SCORE.stomp > SCORE.ember, 'stomp should beat ember');
   assert(SCORE.goldenRoach === 420, 'golden roach');
+  assert(SCORE.zap > 0 && SCORE.boss > SCORE.zap, 'boss should beat zap');
   assert(GAME.lives === 3, 'lives');
 });
 

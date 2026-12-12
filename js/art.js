@@ -35,6 +35,11 @@ function noGlow(ctx) {
   ctx.shadowBlur = 0;
 }
 
+function rgba(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
 // ---------- background (pre-rendered parallax tiles) ----------
 
 const TILE_W = 1600;
@@ -423,12 +428,14 @@ export function drawBongdroid(ctx, p, t) {
   // blink / invulnerability flicker
   if (p.invulnTimer > 0 && Math.sin(t * 26) < -0.2) ctx.globalAlpha = 0.35;
 
-  // stoned wobble
+  // stoned wobble (and a giggle jiggle when he's cackling)
   const moving = Math.abs(p.vx) > 20;
+  const giggling = (p.giggle || 0) > 0;
   const wobble = moving
     ? 0.05 + Math.sin(p.runPhase) * 0.045
     : Math.sin(t * 1.7) * 0.04 + Math.sin(t * 0.9) * 0.02;
-  const bob = moving ? Math.abs(Math.sin(p.runPhase)) * -2.5 : Math.sin(t * 1.7) * 1.2;
+  const bob = (moving ? Math.abs(Math.sin(p.runPhase)) * -2.5 : Math.sin(t * 1.7) * 1.2)
+    - (giggling ? Math.abs(Math.sin(t * 16)) * 2.2 : 0);
 
   ctx.translate(cx, y + h);
   ctx.rotate(wobble * p.facing);
@@ -508,9 +515,10 @@ export function drawBongdroid(ctx, p, t) {
   ctx.arc(w / 2 + 4, 33.5, 1.6, 0, Math.PI * 2);
   ctx.fill();
 
-  // --- arm (swings opposite the legs) ---
+  // --- arm (swings opposite the legs; points forward when firing the blaster) ---
   let armSwing = 0;
-  if (moving && !inAir) armSwing = Math.sin(legPhase + Math.PI) * 0.5;
+  if (p.shootTimer > 0) armSwing = -1.5;
+  else if (moving && !inAir) armSwing = Math.sin(legPhase + Math.PI) * 0.5;
   else if (inAir) armSwing = -0.9;
   ctx.save();
   ctx.translate(w - 8, 24);
@@ -539,12 +547,22 @@ export function drawBongdroid(ctx, p, t) {
   ctx.fillStyle = '#0c0a14';
   rr(ctx, 9, 4, w - 20, 12, 5);
   ctx.fill();
-  // eyes: half-lidded and glowy (very stoned)
+  // eyes: half-lidded and glowy (very stoned); squeezed happy when giggling
   const eyeY = 8;
   const blink = p.blink > 0;
   const lidClose = blink ? 1 : 0.45; // sleepy lids normally half closed
   for (let i = 0; i < 2; i++) {
     const ex = 13 + i * 11;
+    if (giggling) {
+      glow(ctx, P.neonRed, 8);
+      ctx.strokeStyle = P.neonRedBright;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ex + 3.5, eyeY + 4, 4, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      noGlow(ctx);
+      continue;
+    }
     glow(ctx, P.neonRed, 8);
     ctx.fillStyle = P.neonRedBright;
     rr(ctx, ex, eyeY, 7, 5, 2);
@@ -554,15 +572,27 @@ export function drawBongdroid(ctx, p, t) {
     ctx.fillStyle = '#6a7280';
     ctx.fillRect(ex - 1, eyeY - 1, 9, 6 * lidClose + 1);
   }
-  // mouth grill
-  ctx.strokeStyle = 'rgba(10,8,18,0.5)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  for (let i = 0; i < 3; i++) {
-    ctx.moveTo(w / 2 - 4 + i * 4, 17.5);
-    ctx.lineTo(w / 2 - 4 + i * 4, 19.5);
+  // mouth: grill normally, wide-open grin when giggling
+  if (giggling) {
+    ctx.fillStyle = '#0c0a14';
+    ctx.beginPath();
+    ctx.ellipse(w / 2, 17.5, 5, 3.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    glow(ctx, P.neonRed, 6);
+    ctx.strokeStyle = P.neonRedBright;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    noGlow(ctx);
+  } else {
+    ctx.strokeStyle = 'rgba(10,8,18,0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      ctx.moveTo(w / 2 - 4 + i * 4, 17.5);
+      ctx.lineTo(w / 2 - 4 + i * 4, 19.5);
+    }
+    ctx.stroke();
   }
-  ctx.stroke();
   // antenna with pulsing tip + smoke vent
   ctx.strokeStyle = P.silverMid;
   ctx.lineWidth = 2;
@@ -808,6 +838,20 @@ export function drawSweeper(ctx, e, t) {
   ctx.strokeStyle = 'rgba(10,8,18,0.4)';
   ctx.lineWidth = 1;
   ctx.stroke();
+  // spiked crown - stomping this one hurts, blaster it instead
+  if (e.spiky) {
+    glow(ctx, P.neonRed, 6);
+    ctx.fillStyle = P.silver;
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const sx = x + 6 + i * 7;
+      ctx.moveTo(sx, y + 3);
+      ctx.lineTo(sx + 3.5, y - 8);
+      ctx.lineTo(sx + 7, y + 3);
+    }
+    ctx.fill();
+    noGlow(ctx);
+  }
   // scanner eye
   const eyeX = x + w / 2 + Math.sin(t * 2.5 + x) * (w * 0.22);
   glow(ctx, P.neonRed, 10);
@@ -919,7 +963,7 @@ export function drawSign(ctx, x, y, text, t) {
   ctx.restore();
 }
 
-export function drawPlazaArch(ctx, x, groundY, t) {
+export function drawPlazaArch(ctx, x, groundY, t, label = 'REUNION PLAZA') {
   ctx.save();
   // two pillars
   for (const px of [x - 90, x + 90]) {
@@ -950,7 +994,7 @@ export function drawPlazaArch(ctx, x, groundY, t) {
   ctx.textAlign = 'center';
   glow(ctx, P.neonRed, 8);
   ctx.fillStyle = P.neonRedBright;
-  ctx.fillText('REUNION PLAZA', x, groundY - 152);
+  ctx.fillText(label, x, groundY - 152);
   noGlow(ctx);
   ctx.restore();
 }
@@ -964,4 +1008,457 @@ export function drawPedestal(ctx, x, groundY) {
   ctx.fillStyle = P.neonRed;
   ctx.fillRect(x - 34, groundY - 12, 68, 2);
   noGlow(ctx);
+}
+
+// ---------- projectiles ----------
+
+/** Bongdroid's energy blaster bolt. */
+export function drawBolt(ctx, b) {
+  ctx.save();
+  const dir = b.vx >= 0 ? 1 : -1;
+  // trail
+  ctx.fillStyle = 'rgba(255,84,112,0.30)';
+  const tx = dir > 0 ? b.x - b.w / 2 - 12 : b.x + b.w / 2;
+  ctx.fillRect(tx, b.y - 1.5, 12, 3);
+  // body
+  glow(ctx, P.neonRedBright, 12);
+  ctx.fillStyle = P.neonRedBright;
+  rr(ctx, b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, b.h / 2);
+  ctx.fill();
+  noGlow(ctx);
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  rr(ctx, b.x - b.w / 2 + 3, b.y - 1, b.w - 6, 2, 1);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Enemy plasma orb (sentry / boss fire). */
+export function drawOrb(ctx, o, t) {
+  const pulse = 1 + 0.15 * Math.sin(t * 12 + o.x);
+  const r = (o.r || 7) * pulse;
+  const grad = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, r * 2.2);
+  grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+  grad.addColorStop(0.35, 'rgba(255,122,60,0.9)');
+  grad.addColorStop(1, 'rgba(255,34,68,0)');
+  glow(ctx, P.ember, 14);
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(o.x, o.y, r * 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  noGlow(ctx);
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath();
+  ctx.arc(o.x, o.y, r * 0.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// ---------- new droids ----------
+
+/** Sentry: fixed turret that tracks and fires plasma orbs. */
+export function drawSentry(ctx, e, t) {
+  const { x, y, w, h } = e;
+  const headH = h - 10;
+  // base
+  ctx.fillStyle = P.silverDark;
+  rr(ctx, x - 4, y + h - 10, w + 8, 10, 3);
+  ctx.fill();
+  ctx.fillStyle = '#2c313c';
+  rr(ctx, x + 2, y + h - 6, w - 4, 6, 2);
+  ctx.fill();
+  // turret head
+  const grad = ctx.createLinearGradient(0, y, 0, y + headH);
+  grad.addColorStop(0, '#79808e');
+  grad.addColorStop(1, '#454c5a');
+  ctx.fillStyle = grad;
+  rr(ctx, x, y, w, headH, 6);
+  ctx.fill();
+  // barrel
+  const dir = e.dir >= 0 ? 1 : -1;
+  ctx.fillStyle = '#3a4150';
+  const bx = dir > 0 ? x + w : x - 10;
+  rr(ctx, bx, y + headH / 2 - 3, 10, 6, 2);
+  ctx.fill();
+  // aiming eye
+  const eyeX = x + w / 2 + dir * 5;
+  glow(ctx, P.neonRed, 10);
+  ctx.fillStyle = P.neonRedBright;
+  ctx.beginPath();
+  ctx.arc(eyeX, y + headH / 2, 5, 0, Math.PI * 2);
+  ctx.fill();
+  noGlow(ctx);
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath();
+  ctx.arc(eyeX, y + headH / 2, 2, 0, Math.PI * 2);
+  ctx.fill();
+  // charge glow just before firing
+  if (e.fireTimer < 0.4) {
+    const a = 1 - e.fireTimer / 0.4;
+    glow(ctx, P.ember, 12 * a);
+    ctx.fillStyle = `rgba(255,122,60,${0.7 * a})`;
+    ctx.beginPath();
+    ctx.arc(bx + (dir > 0 ? 10 : 0), y + headH / 2, 3 + 2 * a, 0, Math.PI * 2);
+    ctx.fill();
+    noGlow(ctx);
+  }
+}
+
+/** Hopbot: spring-loaded little bot that hops toward you. */
+export function drawHopbot(ctx, e, t) {
+  const { x, y, w, h } = e;
+  // spring legs
+  ctx.strokeStyle = P.silverMid;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  const coils = 3;
+  ctx.moveTo(x + w / 2, y + h - 1);
+  for (let i = 1; i <= coils * 2; i++) {
+    const cy = y + h - 1 - (i * (h * 0.4) / (coils * 2));
+    ctx.lineTo(x + w / 2 + (i % 2 === 0 ? -5 : 5), cy);
+  }
+  ctx.stroke();
+  // dome body
+  const grad = ctx.createLinearGradient(0, y, 0, y + h * 0.7);
+  grad.addColorStop(0, '#828a98');
+  grad.addColorStop(1, '#454c5a');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.ellipse(x + w / 2, y + h * 0.35, w / 2, h * 0.36, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // eye
+  glow(ctx, P.neonRed, 8);
+  ctx.fillStyle = P.neonRedBright;
+  ctx.beginPath();
+  ctx.arc(x + w / 2 + (e.dir || 1) * 4, y + h * 0.32, 4, 0, Math.PI * 2);
+  ctx.fill();
+  noGlow(ctx);
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath();
+  ctx.arc(x + w / 2 + (e.dir || 1) * 4, y + h * 0.32, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// ---------- boss ----------
+
+/** OVERSEER PRIME: the big scary robot guarding Bluntborg. */
+export function drawBoss(ctx, b, t) {
+  const { x, y, w, h } = b;
+  ctx.save();
+  if (b.dead) {
+    ctx.globalAlpha = Math.max(0, 1 - b.deadTimer * 0.7);
+    ctx.translate(x + w / 2, y + h);
+    ctx.scale(1, Math.max(0.15, 1 - b.deadTimer * 0.55));
+    ctx.translate(-(x + w / 2), -(y + h));
+  }
+  if (b.attack === 'charge') {
+    ctx.translate(x + w / 2, y + h);
+    ctx.rotate(0.06 * (b.chargeDir || 1));
+    ctx.translate(-(x + w / 2), -(y + h));
+  }
+
+  // piston legs
+  ctx.fillStyle = '#3a4150';
+  rr(ctx, x + 18, y + h - 40, 34, 40, 6); ctx.fill();
+  rr(ctx, x + w - 52, y + h - 40, 34, 40, 6); ctx.fill();
+  ctx.fillStyle = '#2c313c';
+  rr(ctx, x + 12, y + h - 10, 46, 10, 3); ctx.fill();
+  rr(ctx, x + w - 58, y + h - 10, 46, 10, 3); ctx.fill();
+
+  // massive matte torso with crack lines
+  const grad = ctx.createLinearGradient(0, y, 0, y + h - 36);
+  grad.addColorStop(0, '#6d7482');
+  grad.addColorStop(0.5, '#4a5160');
+  grad.addColorStop(1, '#343a46');
+  ctx.fillStyle = grad;
+  rr(ctx, x + 8, y + 30, w - 16, h - 66, 10);
+  ctx.fill();
+
+  // shoulder cannons
+  ctx.fillStyle = '#3a4150';
+  rr(ctx, x - 6, y + 34, 26, 30, 6); ctx.fill();
+  rr(ctx, x + w - 20, y + 34, 26, 30, 6); ctx.fill();
+  glow(ctx, P.neonRed, 8);
+  ctx.fillStyle = P.neonRed;
+  ctx.fillRect(x - 2, y + 46, 18, 4);
+  ctx.fillRect(x + w - 16, y + 46, 18, 4);
+  noGlow(ctx);
+
+  // cracks
+  ctx.strokeStyle = 'rgba(10,8,18,0.5)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x + 30, y + 40); ctx.lineTo(x + 46, y + 70); ctx.lineTo(x + 38, y + 100);
+  ctx.moveTo(x + w - 40, y + 50); ctx.lineTo(x + w - 56, y + 84);
+  ctx.stroke();
+
+  // weak-point core, pulses faster at low hp
+  const hpK = 1 - b.hp / b.maxHp;
+  const corePulse = 0.6 + 0.4 * Math.sin(t * (4 + hpK * 6));
+  glow(ctx, P.neonRedBright, (16 + hpK * 14) * corePulse);
+  ctx.fillStyle = P.neonRedBright;
+  ctx.beginPath();
+  ctx.arc(x + w / 2, y + 78, 10 + hpK * 3, 0, Math.PI * 2);
+  ctx.fill();
+  noGlow(ctx);
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath();
+  ctx.arc(x + w / 2, y + 78, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // angular head with three red eyes
+  const hGrad = ctx.createLinearGradient(0, y, 0, y + 32);
+  hGrad.addColorStop(0, '#79808e');
+  hGrad.addColorStop(1, '#4a5160');
+  ctx.fillStyle = hGrad;
+  rr(ctx, x + w / 2 - 34, y, 68, 32, 8);
+  ctx.fill();
+  ctx.fillStyle = '#0c0a14';
+  rr(ctx, x + w / 2 - 28, y + 8, 56, 16, 6);
+  ctx.fill();
+  glow(ctx, P.neonRed, 10);
+  ctx.fillStyle = P.neonRedBright;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.arc(x + w / 2 - 16 + i * 16, y + 16, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  noGlow(ctx);
+  // horns
+  ctx.strokeStyle = P.silverMid;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x + w / 2 - 30, y + 2); ctx.lineTo(x + w / 2 - 40, y - 14);
+  ctx.moveTo(x + w / 2 + 30, y + 2); ctx.lineTo(x + w / 2 + 40, y - 14);
+  ctx.stroke();
+
+  // hit flash
+  if (b.flashTimer > 0) {
+    ctx.fillStyle = `rgba(255,255,255,${0.5 * Math.min(1, b.flashTimer * 4)})`;
+    rr(ctx, x + 8, y, w - 16, h - 36, 10);
+    ctx.fill();
+  }
+
+  // hp bar
+  ctx.fillStyle = 'rgba(10,8,18,0.7)';
+  rr(ctx, x + 10, y - 26, w - 20, 8, 3);
+  ctx.fill();
+  glow(ctx, P.neonRed, 8);
+  ctx.fillStyle = P.neonRed;
+  const hw = Math.max(0, (w - 24) * (b.hp / b.maxHp));
+  rr(ctx, x + 12, y - 24, hw, 4, 2);
+  ctx.fill();
+  noGlow(ctx);
+  ctx.restore();
+}
+
+/** Energy cage holding Bluntborg; openT 0..1 animates the bars lifting away. */
+export function drawCage(ctx, c, t) {
+  const { x, groundY } = c;
+  const openT = c.open ? Math.min(1, c.openT || 0) : 0;
+  if (openT >= 1) return;
+  const lift = openT * 120;
+  ctx.save();
+  ctx.globalAlpha = 1 - openT;
+  // frame
+  ctx.strokeStyle = P.silverMid;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(x - 44, groundY);
+  ctx.lineTo(x - 44, groundY - 110 - lift);
+  ctx.lineTo(x + 44, groundY - 110 - lift);
+  ctx.lineTo(x + 44, groundY);
+  ctx.stroke();
+  // bars
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = P.silver;
+  for (let i = -3; i <= 3; i++) {
+    const bx = x + i * 12;
+    ctx.beginPath();
+    ctx.moveTo(bx, groundY);
+    ctx.lineTo(bx, groundY - 110 - lift);
+    ctx.stroke();
+  }
+  // neon seal
+  glow(ctx, P.neonRed, 8);
+  ctx.strokeStyle = `rgba(255,34,68,${0.7 + 0.2 * Math.sin(t * 3)})`;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x - 44, groundY - 110 - lift, 88, 110 + lift);
+  noGlow(ctx);
+  ctx.restore();
+}
+
+/** Bluntborg's signal beacon - the goal pylon of a stage. */
+export function drawBeacon(ctx, b, t) {
+  const { x, groundY } = b;
+  const grad = ctx.createLinearGradient(x - 4, 0, x + 4, 0);
+  grad.addColorStop(0, '#565e6c');
+  grad.addColorStop(0.5, P.silver);
+  grad.addColorStop(1, '#454c5a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(x - 4, groundY - 120, 8, 120);
+  ctx.fillStyle = P.silverDark;
+  rr(ctx, x - 16, groundY - 8, 32, 8, 2);
+  ctx.fill();
+  // pulsing signal rings
+  for (let i = 0; i < 3; i++) {
+    const k = ((t * 0.8) + i / 3) % 1;
+    ctx.strokeStyle = `rgba(255,84,112,${0.6 * (1 - k)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, groundY - 124, 6 + k * 40, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  glow(ctx, P.neonRedBright, 16);
+  ctx.fillStyle = P.neonRedBright;
+  ctx.beginPath();
+  ctx.arc(x, groundY - 124, 7, 0, Math.PI * 2);
+  ctx.fill();
+  noGlow(ctx);
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath();
+  ctx.arc(x, groundY - 124, 3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// ---------- the chili dog crew ----------
+
+/** Chili dog: bun + sausage + glowing chili. biteK 0..1 eaten from the right. */
+export function drawChiliDog(ctx, x, y, scale, biteK) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  const len = 26 * (1 - biteK * 0.55);
+  ctx.fillStyle = '#d8cbb0';
+  rr(ctx, -len / 2 - 3, -6, len + 6, 12, 6);
+  ctx.fill();
+  ctx.fillStyle = '#b0563c';
+  rr(ctx, -len / 2, -8, len, 8, 4);
+  ctx.fill();
+  glow(ctx, P.neonRed, 6);
+  ctx.fillStyle = 'rgba(255,34,68,0.85)';
+  rr(ctx, -len / 2 + 1, -9, len - 2, 4, 2);
+  ctx.fill();
+  noGlow(ctx);
+  if (biteK > 0.05) {
+    // bitten end
+    ctx.fillStyle = '#0c0a14';
+    ctx.beginPath();
+    ctx.moveTo(len / 2 - 2, -9);
+    ctx.lineTo(len / 2 + 3, -6);
+    ctx.lineTo(len / 2 - 1, -3);
+    ctx.lineTo(len / 2 + 3, 0);
+    ctx.lineTo(len / 2 - 2, 2);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * A stylized robot girl from the chili dog crew: slim waist, chest plates,
+ * ponytail antenna, lashes, and a chili dog in hand.
+ * g: {x, y, w, h, accent, phase, dance, bite (0..1 arm raise), dogK (0..0.5 eaten)}
+ */
+export function drawRobotGirl(ctx, g, t) {
+  const { x, y, w, h } = g;
+  const accent = P[g.accent] || P.neonRedBright;
+  const phase = g.phase || 0;
+  ctx.save();
+  ctx.translate(x + w / 2, y + h);
+  const dance = g.dance || 0;
+  ctx.translate(0, dance > 0 ? Math.abs(Math.sin(t * 5 + phase)) * -8 * dance : Math.sin(t * 2 + phase) * 1.5);
+  ctx.rotate(dance > 0 ? Math.sin(t * 5 + phase) * 0.08 * dance : 0);
+  ctx.scale(g.facing || 1, 1);
+  ctx.translate(-w / 2, -h);
+
+  // slim legs + accent heels
+  ctx.fillStyle = '#3f4654';
+  rr(ctx, w / 2 - 9, h - 18, 7, 18, 3); ctx.fill();
+  rr(ctx, w / 2 + 2, h - 18, 7, 18, 3); ctx.fill();
+  ctx.fillStyle = accent;
+  rr(ctx, w / 2 - 10, h - 4, 9, 4, 2); ctx.fill();
+  rr(ctx, w / 2 + 1, h - 4, 9, 4, 2); ctx.fill();
+
+  // hip plate (wider than the waist for the hourglass read)
+  ctx.fillStyle = '#565e6c';
+  rr(ctx, 6, h - 26, w - 12, 11, 5); ctx.fill();
+
+  // torso: narrow waist
+  const tGrad = ctx.createLinearGradient(0, 18, 0, h - 24);
+  tGrad.addColorStop(0, P.silverMatteTop);
+  tGrad.addColorStop(1, P.silverMatteBot);
+  ctx.fillStyle = tGrad;
+  rr(ctx, 11, 18, w - 22, h - 42, 7); ctx.fill();
+
+  // chest plates with accent cores (curvy silhouette, goofy-cartoon)
+  ctx.fillStyle = '#828a98';
+  ctx.beginPath(); ctx.arc(w / 2 - 7.5, 27, 7.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(w / 2 + 7.5, 27, 7.5, 0, Math.PI * 2); ctx.fill();
+  glow(ctx, accent, 5);
+  ctx.fillStyle = accent;
+  ctx.beginPath(); ctx.arc(w / 2 - 7.5, 27, 2.8, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(w / 2 + 7.5, 27, 2.8, 0, Math.PI * 2); ctx.fill();
+  noGlow(ctx);
+
+  // head: visor, lashes, ponytail antenna
+  const hGrad = ctx.createLinearGradient(0, 0, 0, 18);
+  hGrad.addColorStop(0, '#828a98');
+  hGrad.addColorStop(1, '#5a6270');
+  ctx.fillStyle = hGrad;
+  rr(ctx, 9, 0, w - 18, 18, 7); ctx.fill();
+  ctx.fillStyle = '#0c0a14';
+  rr(ctx, 12, 4, w - 24, 10, 5); ctx.fill();
+  glow(ctx, accent, 8);
+  ctx.fillStyle = accent;
+  rr(ctx, 15, 6, 6, 5, 2); ctx.fill();
+  rr(ctx, w - 21, 6, 6, 5, 2); ctx.fill();
+  noGlow(ctx);
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(15, 5); ctx.lineTo(13, 3);
+  ctx.moveTo(w - 15, 5); ctx.lineTo(w - 13, 3);
+  ctx.stroke();
+  ctx.strokeStyle = P.silverMid;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(w / 2 - 8, 2);
+  ctx.quadraticCurveTo(w / 2 - 16, -6, w / 2 - 14 + Math.sin(t * 3 + phase) * 2, -12);
+  ctx.stroke();
+  glow(ctx, accent, 8);
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.arc(w / 2 - 14 + Math.sin(t * 3 + phase) * 2, -13, 3, 0, Math.PI * 2);
+  ctx.fill();
+  noGlow(ctx);
+
+  // arm holding the chili dog, raised while biting
+  const bite = g.bite || 0;
+  ctx.save();
+  ctx.translate(w - 8, 22);
+  ctx.rotate(-0.4 - bite * 0.9);
+  ctx.fillStyle = '#565e6c';
+  rr(ctx, -3, 0, 6, 14, 3); ctx.fill();
+  drawChiliDog(ctx, 0, 16, 0.9, g.dogK || 0);
+  ctx.restore();
+
+  ctx.restore();
+}
+
+/** Screen-space disco glow sweep for the finale (additive). */
+export function drawDisco(ctx, t, intensity) {
+  if (intensity <= 0) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const colors = [P.neonRed, P.mint, P.ember, P.neonRedBright];
+  for (let i = 0; i < 4; i++) {
+    const a = t * 0.7 + (i * Math.PI) / 2;
+    const x = VIEW.width / 2 + Math.cos(a) * VIEW.width * 0.33;
+    const y = VIEW.height * 0.32 + Math.sin(a * 1.3) * VIEW.height * 0.14;
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, 240);
+    grad.addColorStop(0, rgba(colors[i], 0.22 * intensity));
+    grad.addColorStop(1, rgba(colors[i], 0));
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - 240, y - 240, 480, 480);
+  }
+  ctx.restore();
 }

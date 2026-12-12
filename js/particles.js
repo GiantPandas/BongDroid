@@ -103,6 +103,44 @@ export class Particles {
     });
   }
 
+  fireworkBurst(x, y, color) {
+    const n = 30;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.2;
+      const sp = 150 + Math.random() * 170;
+      this.spawn({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        grav: 120,
+        drag: 0.7,
+        life: 1.1 + Math.random() * 0.6,
+        size: 3 + Math.random() * 3,
+        color,
+        type: 'spark',
+      });
+    }
+    // core flashes: a colored ring plus a white-hot center
+    this.spawn({ x, y, life: 0.35, size: 22, color, type: 'dot', alpha: 0.55 });
+    this.spawn({ x, y, life: 0.25, size: 14, color: P.white, type: 'dot', alpha: 0.85 });
+  }
+
+  crumbs(x, y, n = 6) {
+    for (let i = 0; i < n; i++) {
+      this.spawn({
+        x: x + (Math.random() - 0.5) * 8,
+        y,
+        vx: (Math.random() - 0.5) * 90,
+        vy: -40 - Math.random() * 80,
+        grav: 620,
+        life: 0.5 + Math.random() * 0.3,
+        size: 1.5 + Math.random() * 1.5,
+        color: Math.random() < 0.5 ? '#d8cbb0' : P.ember,
+        type: 'spark',
+      });
+    }
+  }
+
   update(dt) {
     const list = this.list;
     for (let i = list.length - 1; i >= 0; i--) {

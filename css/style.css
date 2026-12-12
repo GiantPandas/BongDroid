@@ -52,6 +52,57 @@ body {
 
 .hidden { display: none !important; }
 
+/* ---------- volume slider (menu) ---------- */
+.volume-row {
+  display: flex; align-items: center; gap: 12px;
+  margin: 16px auto 2px;
+  max-width: 320px;
+}
+
+.volume-row .hud-label { white-space: nowrap; }
+
+#vol-value {
+  font-size: 12px;
+  color: var(--silver-mid);
+  min-width: 40px;
+  text-align: right;
+}
+
+#vol-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
+  outline: none;
+  cursor: pointer;
+}
+
+#vol-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--neon-red);
+  border: 2px solid var(--silver);
+  box-shadow: 0 0 10px rgba(255, 34, 68, 0.8);
+}
+
+#vol-slider::-moz-range-thumb {
+  width: 13px; height: 13px;
+  border-radius: 50%;
+  background: var(--neon-red);
+  border: 2px solid var(--silver);
+  box-shadow: 0 0 10px rgba(255, 34, 68, 0.8);
+}
+
+#vol-slider::-moz-range-track {
+  height: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
+}
+
 /* ---------- HUD ---------- */
 #hud {
   position: absolute; inset: 0;
@@ -73,6 +124,13 @@ body {
   color: var(--silver);
   text-shadow: 0 0 10px rgba(255, 34, 68, 0.8), 0 0 24px rgba(255, 34, 68, 0.4);
   min-width: 120px;
+}
+
+#hud-stage {
+  margin-top: 2px;
+  font-size: 11px; letter-spacing: 3px;
+  color: var(--neon-red-bright, #ff5470);
+  text-shadow: 0 0 8px rgba(255, 34, 68, 0.6);
 }
 
 #hud-center { flex: 1; max-width: 420px; margin: 8px 30px 0; }

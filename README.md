@@ -1,14 +1,16 @@
 # BONGDROID: Reunion Run
 
 A 2D side-scrolling platformer you play as **Bongdroid** — a robot who is *very* stoned
-(half-lidded eyes, lazy wobble, permanent smoke trail). Fight past small security droids,
-plasma pits, spike strips and timing lasers on **Reunion Route 7** to reach your partner
-**Bluntborg**. When you reunite: party, confetti, and a shared bong. Score-based, with a
-leaderboard for you and your friends.
+(half-lidded eyes, lazy wobble, permanent smoke trail, random giggle fits). Fight or
+blaster past three stages of security droids, plasma pits, spike strips and timing
+lasers. Stage 3 ends in the **OVERSEER PRIME** boss arena: drop the big scary robot,
+the cage opens, and Bluntborg is free for the full celebration — disco lights,
+fireworks, and the chili-dog crew. Score-based, with a leaderboard for you and your friends.
 
 - **Zero dependencies** — vanilla JS + canvas, no build step, no frameworks.
 - **Procedural art** — every visual is drawn in code: deep neon red + shiny matte silver.
-- **Synthesized audio** — SFX and music are generated with WebAudio, no audio files.
+- **Real background music** — your `.ogg` tracks loop as a playlist (`music/`), with a
+  synthesized fallback for browsers that can't play them. SFX are synthesized (WebAudio).
 - **Keyboard + mouse + gamepad** — standard gamepad mapping supported (Xbox/PS layouts).
 
 ## Play locally
@@ -28,13 +30,16 @@ and the game falls back to local scores.)
 
 | Device | Action |
 | --- | --- |
-| Keyboard | `A`/`D` or `←`/`→` move · `Space`/`W`/`↑` jump · `P`/`Esc` pause · `M` mute |
-| Mouse | click = jump (menus are point-and-click) |
-| Gamepad | stick/d-pad move · `A` jump · `Start` pause · d-pad + `A` navigate menus |
+| Keyboard | `A`/`D` or `←`/`→` move · `Space`/`W`/`↑` jump · `X`/`J` energy blaster · `P`/`Esc` pause · `M` mute |
+| Mouse | click = jump · right-click = energy blaster (menus are point-and-click) |
+| Gamepad | stick/d-pad move · `A` jump · `X`/`B`/`RT` blaster · `Start` pause · d-pad + `A` navigate menus |
 
 Jump is variable-height (release early for a short hop), with coyote time and jump
-buffering, so it feels forgiving. Stomp droids from above for bonus points; touching
-them any other way (or lasers, spikes, plasma) costs a chassis cell. You have 3.
+buffering, so it feels forgiving. The **energy blaster** zaps droids from a distance
+(+100 each) and is the *only* way to hurt the boss. Stomping droids from above also
+works (+150) — except **spiked droids**: their crown makes stomping hurt, zap them
+instead. Touching a live droid (or lasers, spikes, plasma) costs a chassis cell.
+You have 3; clearing a stage repairs one.
 
 ## Scoring
 
@@ -44,11 +49,35 @@ them any other way (or lasers, spikes, plasma) costs a chassis cell. You have 3.
 | Ember pickup | +50 |
 | Golden roach (hidden, risky spot) | +420 |
 | Droid stomp | +150 |
-| Reunion bonus (reach Bluntborg) | +1000 |
-| Time bonus | +5 per second under 240 s |
+| Droid zapped (blaster) | +100 |
+| Stage clear bonus | +500 per stage |
+| OVERSEER PRIME defeated | +2500 |
+| Reunion bonus (finale) | +1000 |
+| Time bonus | +5 per second under 720 s |
 
 Checkpoints light up as you pass them; falling in plasma or losing all 3 chassis cells
 ends the run (game over still submits your score).
+
+## Music
+
+Drop audio files into `music/` and list them in `js/config.js`:
+
+```js
+export const MUSIC = {
+  tracks: ['music/jazz-droid-1.ogg', 'music/jazz-droid-2.ogg'],
+  volume: 0.45,
+  duckVolume: 0.12,
+};
+```
+
+- Tracks loop as a playlist. Menu/finale favor track 1, gameplay track 2; track
+  switches fade in gently and duck to 12% while paused.
+- The **volume slider** on the menu scales music *and* SFX together, and is saved
+  between sessions (`localStorage`).
+- `.ogg` plays in Chrome/Firefox/Edge. Safari can't decode Vorbis — there the game
+  automatically falls back to the built-in synthesized music, so nobody gets silence.
+- Any format the browser supports works (`.mp3`, `.m4a`, `.wav`, `.flac`); just
+  add the extension's MIME type in `server/leaderboard.js` if you use the local server.
 
 ## Leaderboard
 
@@ -85,21 +114,23 @@ then point `LEADERBOARD.endpoint` at it and commit — now everyone shares one b
 
 ```
 index.html            page + DOM screens (menu, pause, game over, results)
-css/style.css         neon UI theme
+css/style.css         neon UI theme + volume slider
+music/                background music (.ogg playlist)
 js/
-  main.js             game loop, states, collisions, scoring, party cutscene
-  config.js           tuning constants, palette, leaderboard endpoint
+  main.js             game loop, stage flow, boss fight, finale, scoring
+  config.js           tuning constants, palette, music + leaderboard config
   input.js            keyboard + mouse + gamepad -> one input snapshot
-  audio.js            WebAudio SFX + step-sequencer music (menu/game/party)
-  art.js              all procedural drawing (robots, level, parallax background)
-  level.js            "Reunion Route 7" level data + moving solids + lasers
-  player.js           Bongdroid physics (coyote, buffer, variable jump, smoke)
-  enemy.js            Sweeper + Drone droids
+  audio.js            WebAudio SFX + synthesized music fallback
+  music.js            .ogg playlist player (fade, duck, mute, fallback flag)
+  art.js              all procedural drawing (robots, boss, crew, level, parallax)
+  level.js            three stages of level data + moving solids + lasers
+  player.js           Bongdroid physics (coyote, buffer, variable jump, smoke, giggles)
+  enemy.js            sweeper/spiker/drone/hopbot/sentry droids + OVERSEER PRIME
   physics.js          AABB collision helpers (one-way platforms included)
   camera.js           follow camera with lookahead + shake
-  particles.js        smoke, sparks, confetti, score popups
-  hud.js              score / chassis / progress overlay
-  screens.js          DOM screens + gamepad menu navigation
+  particles.js        smoke, sparks, confetti, fireworks, crumbs, score popups
+  hud.js              score / chassis / stage / progress overlay
+  screens.js          DOM screens + gamepad menu navigation + volume slider
   leaderboard.js      local board + optional online board client
 server/leaderboard.js zero-dependency Node server (static + API)
 scripts/check.js      syntax check all files   (npm run check)
@@ -108,14 +139,16 @@ scripts/test.js       logic smoke tests        (npm test)
 
 ## Tuning
 
-Everything is in `js/config.js`: gravity, jump feel, scoring values, lives, palette.
-Level geometry is plain data in `js/level.js` (ground/platform/plasma/spike/laser
-helpers) — add a platform or move a drone by editing one line.
+Everything is in `js/config.js`: gravity, jump feel, scoring values, lives, boss HP,
+palette, music tracks. Level geometry is plain data in `js/level.js` (ground/platform/
+plasma/spike/laser helpers) — add a platform or move a drone by editing one line.
 
 ## Dev notes
 
 - `npm run check` — syntax-checks every JS file.
-- `npm test` — logic tests (level sanity, physics, laser timing, name sanitizing).
-- `?autotest=1` — headless smoke mode: the game plays itself for ~7 s and writes
-  `PASS/FAIL` + progress into the document title (used for CI-style checks with a
-  headless browser).
+- `npm test` — logic tests (three-stage level sanity, physics, laser timing, name
+  sanitizing, music files exist).
+- `?autotest=1` — headless smoke modes: the game plays itself and writes `PASS/FAIL`
+  into the document title. Modes: default (stage-1 run), `=party` (finale reaches the
+  results screen), `=boss` (blaster the boss down for real), `=gameover` (death screen).
+  Used for CI-style checks with a headless browser.

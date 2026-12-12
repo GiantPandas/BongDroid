@@ -22,15 +22,39 @@ export const SCORE = {
   ember: 50,
   goldenRoach: 420,       // hidden bonus orb
   stomp: 150,
+  zap: 100,               // blaster kill
+  boss: 2500,             // boss defeated
+  stageBonus: 500,        // per stage cleared
   finish: 1000,
   timeLimit: 240,         // seconds; time bonus = max(0, timeLimit - elapsed) * perSecond
   timeBonusPerSecond: 5,
+};
+
+export const BOSS = {
+  hp: 12,
+  chargeSpeed: 430,
+  volleyShots: 3,
+  volleyCooldown: 1.7,
+  idleCooldown: 1.3,
+  orbSpeed: 270,
 };
 
 export const GAME = {
   lives: 3,
   stepDt: 1 / 60,         // fixed physics timestep
   maxStepsPerFrame: 5,
+};
+
+/**
+ * Background music: real audio files played as a looping playlist.
+ * Drop more tracks into music/ and list them here. ogg plays in
+ * Chrome/Firefox/Edge; browsers that can't (Safari) automatically fall
+ * back to the synthesized sequencer in audio.js.
+ */
+export const MUSIC = {
+  tracks: ['music/jazz-droid-1.ogg', 'music/jazz-droid-2.ogg'],
+  volume: 0.45,          // background level under the SFX
+  duckVolume: 0.12,      // while paused
 };
 
 export const PALETTE = {

@@ -46,6 +46,7 @@ export class AudioEngine {
     this.musicGain = null;
     this.sfxGain = null;
     this.muted = false;
+    this.volumeScale = 1;    // user volume slider (0..1), scales everything
     this.mode = null;         // current music mode name
     this._timer = null;
     this._step = 0;
@@ -64,7 +65,7 @@ export class AudioEngine {
       if (!AC) return false;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.9;
+      this.master.gain.value = this.muted ? 0 : 0.9 * this.volumeScale;
       this.master.connect(this.ctx.destination);
       this.musicGain = this.ctx.createGain();
       this.musicGain.gain.value = this._ducked ? 0.25 : 1.0;
@@ -81,9 +82,17 @@ export class AudioEngine {
   toggleMute() {
     this.muted = !this.muted;
     if (this.master) {
-      this.master.gain.setTargetAtTime(this.muted ? 0 : 0.9, this.ctx.currentTime, 0.02);
+      this.master.gain.setTargetAtTime(this.muted ? 0 : 0.9 * this.volumeScale, this.ctx.currentTime, 0.02);
     }
     return this.muted;
+  }
+
+  /** User volume slider 0..1 - scales music + SFX (mute still overrides). */
+  setVolumeScale(scale) {
+    this.volumeScale = Math.max(0, Math.min(1, scale));
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(this.muted ? 0 : 0.9 * this.volumeScale, this.ctx.currentTime, 0.02);
+    }
   }
 
   setDucked(ducked) {
@@ -133,6 +142,48 @@ export class AudioEngine {
       case 'gameover':
         [NOTE.A4, NOTE.F4, NOTE.D4, NOTE.A3].forEach((f, i) =>
           this._tone({ type: 'sawtooth', f0: f, f1: f * 0.98, dur: 0.22, gain: 0.10, at: t + i * 0.18 }));
+        break;
+      case 'giggle': {
+        // hee-hee-hee: four quick blips, rising and wobbly
+        const base = 620 + Math.random() * 120;
+        [0, 0.09, 0.17, 0.26].forEach((dt, i) => {
+          const f = base * (1 + i * 0.12) * (1 + (Math.random() - 0.5) * 0.06);
+          this._tone({ type: 'square', f0: f, f1: f * 1.15, dur: 0.06, gain: 0.055, at: t + dt });
+        });
+        break;
+      }
+      case 'blaster':
+        this._tone({ type: 'square', f0: 1250, f1: 280, dur: 0.11, gain: 0.10, at: t });
+        this._noise({ dur: 0.05, gain: 0.06, freq: 3200, at: t });
+        break;
+      case 'zap':
+        this._tone({ type: 'square', f0: 480, f1: 1250, dur: 0.08, gain: 0.09, at: t });
+        this._noise({ dur: 0.06, gain: 0.07, freq: 2000, at: t });
+        break;
+      case 'bosshit':
+        this._tone({ type: 'square', f0: 170, f1: 70, dur: 0.18, gain: 0.14, at: t });
+        this._noise({ dur: 0.12, gain: 0.10, freq: 420, at: t });
+        break;
+      case 'bossdown':
+        this._noise({ dur: 0.7, gain: 0.20, freq: 300, at: t });
+        this._tone({ type: 'sawtooth', f0: 210, f1: 38, dur: 0.9, gain: 0.16, at: t });
+        this._tone({ type: 'square', f0: 90, f1: 30, dur: 1.1, gain: 0.10, at: t + 0.15 });
+        break;
+      case 'crunch':
+        this._noise({ dur: 0.09, gain: 0.09, freq: 1300, at: t });
+        this._noise({ dur: 0.06, gain: 0.06, freq: 700, at: t + 0.07 });
+        break;
+      case 'firework':
+        this._noise({ dur: 0.05, gain: 0.08, freq: 2500, at: t });
+        this._tone({ type: 'sine', f0: 380, f1: 1300, dur: 0.3, gain: 0.05, at: t + 0.02 });
+        break;
+      case 'cage':
+        [NOTE.E4, NOTE.A4, NOTE.C5].forEach((f, i) =>
+          this._tone({ type: 'triangle', f0: f, f1: f, dur: 0.12, gain: 0.11, at: t + i * 0.08 }));
+        break;
+      case 'stageclear':
+        [NOTE.D4, NOTE.F4, NOTE.A4, NOTE.D5].forEach((f, i) =>
+          this._tone({ type: 'triangle', f0: f, f1: f, dur: 0.14, gain: 0.11, at: t + i * 0.10 }));
         break;
       default: break;
     }

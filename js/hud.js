@@ -6,6 +6,7 @@ export class Hud {
   constructor() {
     this.root = document.getElementById('hud');
     this.scoreEl = document.getElementById('hud-score');
+    this.stageEl = document.getElementById('hud-stage');
     this.livesEl = document.getElementById('hud-lives');
     this.fillEl = document.getElementById('hud-progress-fill');
     this.markEl = document.getElementById('hud-progress-mark');
@@ -36,6 +37,11 @@ export class Hud {
     for (let i = 0; i < cells.length; i++) {
       cells[i].classList.toggle('lost', i >= n);
     }
+  }
+
+  /** 0-based stage index -> "STAGE n/3". */
+  setStage(n) {
+    if (this.stageEl) this.stageEl.textContent = `STAGE ${n + 1}/3`;
   }
 
   /**
