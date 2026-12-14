@@ -33,7 +33,7 @@ export class Particles {
 
   // --- presets ---
 
-  smokePuff(x, y, big = false) {
+  smokePuff(x, y, big = false, color) {
     this.spawn({
       x, y,
       vx: (Math.random() - 0.5) * 18 - 8,
@@ -43,7 +43,7 @@ export class Particles {
       life: big ? 2.4 : 1.6,
       size: big ? 7 + Math.random() * 5 : 4 + Math.random() * 4,
       grow: big ? 9 : 6,
-      color: P.smoke,
+      color: color ?? P.smoke,
       type: 'smoke',
       alpha: big ? 0.30 : 0.22,
     });

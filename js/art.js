@@ -416,11 +416,17 @@ export function drawEmber(ctx, e, t) {
 
 // ---------- characters ----------
 
+// Poop-cop colors (the player's new look: a stoned mound of poop in uniform)
+const POOP = { top: '#9a7845', mid: '#7d6136', dark: '#5c4527', deep: '#43321c', shine: '#c2a065' };
+const UNIFORM = { top: '#51709a', bot: '#3a5273', dark: '#2e4159' };
+
 /**
- * Bongdroid - the player. Stoned: half-lidded eyes, lazy wobble, smoke trail.
+ * The Poop Policeman - the player. A stoned mound of poop in a police
+ * uniform: half-lidded eyes, lazy wobble, permanent stink trail, flies in
+ * attendance. Same animation contract as before.
  * p: {x, y, w, h, facing, vx, onGround, runPhase, hurtTimer, invulnTimer, blink}
  */
-export function drawBongdroid(ctx, p, t) {
+export function drawPoopCop(ctx, p, t) {
   const { x, y, w, h } = p;
   const cx = x + w / 2;
   ctx.save();
@@ -446,11 +452,11 @@ export function drawBongdroid(ctx, p, t) {
   const legPhase = p.runPhase;
   const inAir = !p.onGround;
 
-  // --- legs ---
-  const legY = h - 16;
+  // --- legs: stubby goo columns with a faint stink sheen ---
+  const legY = h - 15;
   for (let i = 0; i < 2; i++) {
     const side = i === 0 ? -1 : 1;
-    let lx = w / 2 + side * 8 - 5;
+    let lx = w / 2 + side * 9 - 6;
     let lift = 0;
     if (moving && !inAir) {
       const ph = legPhase + (i === 0 ? 0 : Math.PI);
@@ -460,62 +466,85 @@ export function drawBongdroid(ctx, p, t) {
       lx += side * 3;
       lift = 4;
     }
-    ctx.fillStyle = i === 0 ? '#3f4654' : P.silverDark;
-    rr(ctx, lx, legY - lift, 10, 16, 3);
+    ctx.fillStyle = i === 0 ? POOP.dark : POOP.mid;
+    rr(ctx, lx, legY - lift, 12, 15, 5);
     ctx.fill();
-    // knee light
-    ctx.fillStyle = `rgba(255,34,68,${0.5 + 0.3 * Math.sin(t * 3 + i)})`;
-    ctx.fillRect(lx + 3, legY + 5 - lift, 4, 2);
-    // foot
-    ctx.fillStyle = '#2c313c';
-    rr(ctx, lx - 2, h - 4 - lift, 14, 4, 2);
+    // stink sheen
+    ctx.fillStyle = `rgba(150,190,90,${0.30 + 0.20 * Math.sin(t * 3 + i)})`;
+    ctx.fillRect(lx + 4, legY + 5 - lift, 4, 2);
+    // gooey foot
+    ctx.fillStyle = POOP.deep;
+    rr(ctx, lx - 2, h - 4 - lift, 16, 4, 2);
     ctx.fill();
   }
 
-  // --- backpack vaporizer (his lighter-ever-present) ---
-  ctx.fillStyle = '#3a4150';
-  rr(ctx, 1, 24, 9, 20, 3);
+  // --- police shirt torso ---
+  const sGrad = ctx.createLinearGradient(0, 22, 0, 46);
+  sGrad.addColorStop(0, UNIFORM.top);
+  sGrad.addColorStop(1, UNIFORM.bot);
+  ctx.fillStyle = sGrad;
+  rr(ctx, 4, 22, w - 8, 24, 7);
   ctx.fill();
-  glow(ctx, P.neonRed, 6);
-  ctx.fillStyle = P.neonRed;
-  ctx.fillRect(3, 27, 3, 12);
-  noGlow(ctx);
-  // tube up to the head vent
-  ctx.strokeStyle = '#565e6c';
-  ctx.lineWidth = 2.5;
+  // collar
+  ctx.fillStyle = UNIFORM.dark;
   ctx.beginPath();
-  ctx.moveTo(6, 24);
-  ctx.quadraticCurveTo(4, 12, 12, 6);
-  ctx.stroke();
-
-  // --- torso ---
-  const tGrad = ctx.createLinearGradient(0, 20, 0, 44);
-  tGrad.addColorStop(0, P.silverMatteTop);
-  tGrad.addColorStop(1, P.silverMatteBot);
-  ctx.fillStyle = tGrad;
-  rr(ctx, 6, 20, w - 12, 24, 6);
+  ctx.moveTo(w / 2 - 1, 22); ctx.lineTo(w / 2 - 9, 23.5); ctx.lineTo(w / 2 - 3, 28.5); ctx.closePath();
   ctx.fill();
-  // panel lines
-  ctx.strokeStyle = 'rgba(10,8,18,0.35)';
+  ctx.beginPath();
+  ctx.moveTo(w / 2 + 1, 22); ctx.lineTo(w / 2 + 9, 23.5); ctx.lineTo(w / 2 + 3, 28.5); ctx.closePath();
+  ctx.fill();
+  // button placket + pocket flap
+  ctx.strokeStyle = 'rgba(10,8,18,0.30)';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(9, 30); ctx.lineTo(w - 9, 30);
-  ctx.moveTo(9, 37); ctx.lineTo(w - 9, 37);
+  ctx.moveTo(w / 2, 26); ctx.lineTo(w / 2, 44);
   ctx.stroke();
-  // chest core
-  const corePulse = 0.65 + 0.35 * Math.sin(t * 2.6);
-  glow(ctx, P.neonRed, 10 * corePulse);
-  ctx.fillStyle = P.neonRed;
+  ctx.fillStyle = UNIFORM.dark;
+  rr(ctx, 8, 28, 9, 3.5, 1.5);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(223,227,234,0.5)';
+  for (const by of [32, 38]) {
+    ctx.beginPath();
+    ctx.arc(w / 2 + 2, by, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // --- duty badge (gold shield with a star) ---
+  const bx = w - 14, byy = 30;
+  glow(ctx, P.gold, 5);
+  ctx.fillStyle = P.gold;
   ctx.beginPath();
-  ctx.arc(w / 2 + 4, 33.5, 4, 0, Math.PI * 2);
+  ctx.moveTo(bx - 6, byy - 7);
+  ctx.lineTo(bx + 6, byy - 7);
+  ctx.lineTo(bx + 6, byy + 1);
+  ctx.quadraticCurveTo(bx + 6, byy + 6, bx, byy + 9);
+  ctx.quadraticCurveTo(bx - 6, byy + 6, bx - 6, byy + 1);
+  ctx.closePath();
   ctx.fill();
   noGlow(ctx);
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.fillStyle = POOP.deep;
   ctx.beginPath();
-  ctx.arc(w / 2 + 4, 33.5, 1.6, 0, Math.PI * 2);
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? 3.4 : 1.4;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const px = bx + Math.cos(a) * r, py = byy - 0.5 + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
   ctx.fill();
 
-  // --- arm (swings opposite the legs; points at the aim angle when firing) ---
+  // --- duty belt with gold buckle and holster pouch ---
+  ctx.fillStyle = '#2b241a';
+  rr(ctx, 3, 44, w - 6, 6, 2);
+  ctx.fill();
+  ctx.fillStyle = P.gold;
+  rr(ctx, w / 2 - 5, 44.5, 10, 5, 1.5);
+  ctx.fill();
+  ctx.fillStyle = '#221c14';
+  rr(ctx, w - 15, 49, 9, 8, 2);
+  ctx.fill();
+
+  // --- arm (gooey brown; swings opposite the legs; points at the aim angle when firing) ---
   let armSwing = 0;
   if (p.shootTimer > 0) {
     // arm hangs down at +90deg in local space; rotate it onto the aim angle
@@ -525,92 +554,150 @@ export function drawBongdroid(ctx, p, t) {
   } else if (moving && !inAir) armSwing = Math.sin(legPhase + Math.PI) * 0.5;
   else if (inAir) armSwing = -0.9;
   ctx.save();
-  ctx.translate(w - 8, 24);
+  ctx.translate(w - 8, 26);
   ctx.rotate(armSwing);
-  ctx.fillStyle = '#565e6c';
-  rr(ctx, -3.5, 0, 7, 16, 3.5);
+  ctx.fillStyle = POOP.mid;
+  rr(ctx, -4, 0, 8, 15, 4);
   ctx.fill();
-  ctx.fillStyle = P.silverDark;
-  rr(ctx, -3.5, 12, 7, 6, 3);
+  ctx.fillStyle = POOP.dark;
+  rr(ctx, -4, 11, 8, 7, 3.5);
+  ctx.fill();
+  // slow drip off the hand
+  const drip = 3 + Math.sin(t * 1.9) * 1.6;
+  ctx.fillStyle = POOP.shine;
+  ctx.beginPath();
+  ctx.ellipse(0, 19 + drip * 0.4, 1.6, drip * 0.6, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  // --- head ---
+  // --- head: the poop mound with a curled swirl tip ---
   const headTilt = Math.sin(t * 1.3) * 0.05 + (moving ? 0.06 : 0);
   ctx.save();
-  ctx.translate(w / 2 - 2, 20);
+  ctx.translate(w / 2, 24);
   ctx.rotate(headTilt);
-  ctx.translate(-(w / 2 - 2), -20);
-  const hGrad = ctx.createLinearGradient(0, 0, 0, 20);
-  hGrad.addColorStop(0, '#828a98');
-  hGrad.addColorStop(1, '#5a6270');
-  ctx.fillStyle = hGrad;
-  rr(ctx, 6, 0, w - 14, 20, 7);
+  ctx.translate(-w / 2, -24);
+  const pGrad = ctx.createLinearGradient(0, -8, 0, 26);
+  pGrad.addColorStop(0, POOP.top);
+  pGrad.addColorStop(1, POOP.mid);
+  ctx.fillStyle = pGrad;
+  // wide base sitting on the shirt shoulders
+  rr(ctx, 3, 8, w - 6, 18, 9);
   ctx.fill();
-  // visor
-  ctx.fillStyle = '#0c0a14';
-  rr(ctx, 9, 4, w - 20, 12, 5);
+  // middle scoop
+  rr(ctx, 7, 2, w - 18, 14, 7);
   ctx.fill();
-  // eyes: half-lidded and glowy (very stoned); squeezed happy when giggling
-  const eyeY = 8;
+  // curled swirl tip leaning forward
+  ctx.beginPath();
+  ctx.moveTo(w / 2 - 8, 6);
+  ctx.quadraticCurveTo(w / 2 - 4, -8, w / 2 + 4, -9);
+  ctx.quadraticCurveTo(w / 2 + 9, -9.5, w / 2 + 7, -4.5);
+  ctx.quadraticCurveTo(w / 2 + 6, -1, w / 2 + 2, 0);
+  ctx.quadraticCurveTo(w / 2 - 2, 1, w / 2 - 8, 6);
+  ctx.closePath();
+  ctx.fill();
+  // coil creases between scoops
+  ctx.strokeStyle = 'rgba(58,42,22,0.45)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(7, 12); ctx.quadraticCurveTo(w / 2, 16, w - 7, 12);
+  ctx.moveTo(10, 5.5); ctx.quadraticCurveTo(w / 2, 9, w - 13, 5.5);
+  ctx.stroke();
+  // wet shine speckles (fixed positions, subtle twinkle)
+  ctx.fillStyle = POOP.shine;
+  const specks = [[10, 16], [w - 12, 14], [w / 2 + 8, 4], [14, 6], [w - 18, 19]];
+  for (let i = 0; i < specks.length; i++) {
+    const a = 0.35 + 0.3 * Math.sin(t * 2 + i * 1.7);
+    ctx.globalAlpha = Math.max(0.15, a);
+    ctx.beginPath();
+    ctx.ellipse(specks[i][0], specks[i][1], 2, 1.3, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = p.invulnTimer > 0 && Math.sin(t * 26) < -0.2 ? 0.35 : 1;
+
+  // heavy brows + eyes: half-lidded and unimpressed (very stoned)
+  const eyeY = 13;
   const blink = p.blink > 0;
-  const lidClose = blink ? 1 : 0.45; // sleepy lids normally half closed
+  const lidClose = blink ? 1 : 0.5; // sleepy lids normally half closed
+  ctx.strokeStyle = POOP.deep;
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(9, eyeY - 3); ctx.lineTo(18, eyeY - 1);   // left brow, angry droop
+  ctx.moveTo(w - 9, eyeY - 3); ctx.lineTo(w - 18, eyeY - 1); // right brow
+  ctx.stroke();
   for (let i = 0; i < 2; i++) {
-    const ex = 13 + i * 11;
+    const ex = 11 + i * (w - 30);
     if (giggling) {
-      glow(ctx, P.neonRed, 8);
-      ctx.strokeStyle = P.neonRedBright;
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#efe3c8';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(ex + 3.5, eyeY + 4, 4, Math.PI, Math.PI * 2);
+      ctx.arc(ex + 4, eyeY + 4, 4, Math.PI, Math.PI * 2);
       ctx.stroke();
-      noGlow(ctx);
       continue;
     }
-    glow(ctx, P.neonRed, 8);
-    ctx.fillStyle = P.neonRedBright;
-    rr(ctx, ex, eyeY, 7, 5, 2);
+    // cream sclera + dark pupil
+    ctx.fillStyle = '#efe3c8';
+    rr(ctx, ex, eyeY, 8, 6, 2.5);
     ctx.fill();
-    noGlow(ctx);
-    // eyelid
-    ctx.fillStyle = '#6a7280';
-    ctx.fillRect(ex - 1, eyeY - 1, 9, 6 * lidClose + 1);
+    ctx.fillStyle = '#33261a';
+    ctx.beginPath();
+    ctx.arc(ex + 4, eyeY + 3.4, 1.9, 0, Math.PI * 2);
+    ctx.fill();
+    // droopy lid
+    ctx.fillStyle = POOP.mid;
+    ctx.fillRect(ex - 1, eyeY - 1.5, 10, 7 * lidClose);
   }
-  // mouth: grill normally, wide-open grin when giggling
+
+  // mouth: weary frown with a gooelous drippy chin; big grin when giggling
   if (giggling) {
-    ctx.fillStyle = '#0c0a14';
+    ctx.fillStyle = '#2a1e10';
     ctx.beginPath();
-    ctx.ellipse(w / 2, 17.5, 5, 3.6, 0, 0, Math.PI * 2);
+    ctx.ellipse(w / 2, 23.5, 6, 4.2, 0, 0, Math.PI * 2);
     ctx.fill();
-    glow(ctx, P.neonRed, 6);
-    ctx.strokeStyle = P.neonRedBright;
+    ctx.strokeStyle = POOP.shine;
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    noGlow(ctx);
   } else {
-    ctx.strokeStyle = 'rgba(10,8,18,0.5)';
-    ctx.lineWidth = 1.5;
+    // gooelous chin blob
+    ctx.fillStyle = POOP.dark;
+    rr(ctx, w / 2 - 9, 21, 18, 7, 3.5);
+    ctx.fill();
+    // frown
+    ctx.strokeStyle = '#2a1e10';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    for (let i = 0; i < 3; i++) {
-      ctx.moveTo(w / 2 - 4 + i * 4, 17.5);
-      ctx.lineTo(w / 2 - 4 + i * 4, 19.5);
-    }
+    ctx.moveTo(w / 2 - 6, 23.5);
+    ctx.quadraticCurveTo(w / 2, 20.8, w / 2 + 6, 23.5);
     ctx.stroke();
   }
-  // antenna with pulsing tip + smoke vent
-  ctx.strokeStyle = P.silverMid;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(w / 2 + 4, 0);
-  ctx.quadraticCurveTo(w / 2 + 7, -8, w / 2 + 5 + Math.sin(t * 2) * 2, -13);
-  ctx.stroke();
-  glow(ctx, P.neonRed, 10);
-  ctx.fillStyle = P.neonRedBright;
-  ctx.beginPath();
-  ctx.arc(w / 2 + 5 + Math.sin(t * 2) * 2, -14, 3, 0, Math.PI * 2);
-  ctx.fill();
-  noGlow(ctx);
+  // drool: two stretches off the chin, pulsing slowly
+  const d1 = 4 + Math.sin(t * 1.4) * 2;
+  const d2 = 3 + Math.sin(t * 1.4 + 2.4) * 1.6;
+  ctx.fillStyle = POOP.shine;
+  for (const [dx, dl] of [[w / 2 - 5, d1], [w / 2 + 4, d2]]) {
+    ctx.beginPath();
+    ctx.ellipse(dx, 28 + dl * 0.5, 1.5, dl, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
+
+  // --- flies: two loyal partners in law enforcement ---
+  for (let i = 0; i < 2; i++) {
+    const a = t * 2.6 + i * Math.PI + Math.sin(t * 5.3 + i) * 0.4;
+    const fx = w / 2 + Math.cos(a) * (w / 2 + 7);
+    const fy = 8 + Math.sin(a * 1.35 + i) * 7;
+    ctx.fillStyle = '#1d1610';
+    ctx.beginPath();
+    ctx.arc(fx, fy, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+    // wing buzz flicker
+    ctx.strokeStyle = `rgba(223,227,234,${0.4 + 0.3 * Math.sin(t * 42 + i)})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(fx - 1.5, fy - 1.5); ctx.lineTo(fx - 3.5, fy - 3);
+    ctx.moveTo(fx + 1.5, fy - 1.5); ctx.lineTo(fx + 3.5, fy - 3);
+    ctx.stroke();
+  }
 
   // hurt flash
   if (p.hurtTimer > 0) {

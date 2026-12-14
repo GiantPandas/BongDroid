@@ -1,8 +1,11 @@
-// Bongdroid: the player character. A very stoned robot with coyote time,
-// jump buffering, variable jump height and a permanent smoke trail.
+// The Poop Policeman: the player character. A very stoned mound of poop with
+// coyote time, jump buffering, variable jump height and a permanent stink trail.
 
 import { PHYSICS as PH } from './config.js';
 import { moveAndCollide } from './physics.js';
+
+// murky olive-green wisp for his odor trail (instead of gray vapor)
+const STINK = '#8fa05e';
 
 export class Player {
   constructor(spawn) {
@@ -73,7 +76,7 @@ export class Player {
       if (idle) this.vy = -230; // happy little hop when caught standing still
       particles.scoreText(this.x + this.w / 2, this.y - 14, 'hee hee hee', '#ff5470');
       for (let i = 0; i < 4; i++) {
-        particles.smokePuff(this.x + this.w / 2 + (Math.random() - 0.5) * 14, this.y + 8, false);
+        particles.smokePuff(this.x + this.w / 2 + (Math.random() - 0.5) * 14, this.y + 8, false, STINK);
       }
     }
 
@@ -152,7 +155,7 @@ export class Player {
       this.smokeTimer = 0.20 + Math.random() * 0.18;
       const ventX = this.x + this.w / 2 - this.facing * 8;
       const ventY = this.y + 2;
-      particles.smokePuff(ventX, ventY, Math.random() < 0.18);
+      particles.smokePuff(ventX, ventY, Math.random() < 0.18, STINK);
     }
   }
 

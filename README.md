@@ -1,7 +1,8 @@
 # BONGDROID: Reunion Run
 
-A 2D side-scrolling platformer you play as **Bongdroid** — a robot who is *very* stoned
-(half-lidded eyes, lazy wobble, permanent smoke trail, random giggle fits). Fight or
+A 2D side-scrolling platformer you play as **Bongdroid** — the Poop Policeman, a mound of
+poop in a police uniform who is *very* stoned (half-lidded eyes, lazy wobble, permanent
+stink trail, loyal flies, random giggle fits). Fight or
 blaster past three stages of security droids, plasma pits, spike strips and timing
 lasers. Stage 3 ends in the **OVERSEER PRIME** boss arena: drop the big scary robot,
 the cage opens, and Bluntborg is free for the full celebration — disco lights,
@@ -130,7 +131,8 @@ js/
   music.js            .ogg playlist player (fade, duck, mute, fallback flag)
   art.js              all procedural drawing (robots, boss, crew, level, parallax)
   level.js            three stages of level data + moving solids + lasers
-  player.js           Bongdroid physics (coyote, buffer, variable jump, smoke, giggles)
+  player.js           Bongdroid (the poop policeman) physics: coyote, buffer,
+                      variable jump, stink trail, giggles
   enemy.js            sweeper/spiker/drone/hopbot/sentry droids + OVERSEER PRIME
   physics.js          AABB collision helpers (one-way platforms included)
   camera.js           follow camera with lookahead + shake

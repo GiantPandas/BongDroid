@@ -573,7 +573,7 @@ class Game {
       this.player.y = p.baseY - Math.abs(Math.sin(t * 5)) * 10;
       this.player.runPhase += dt * 9;
       this.player.facing = 1;
-      if (Math.random() < dt * 5) this.particles.smokePuff(this.player.centerX, this.player.y + 4, false);
+      if (Math.random() < dt * 5) this.particles.smokePuff(this.player.centerX, this.player.y + 4, false, '#8fa05e');
     }
 
     if (t >= 1.6 && !p.bongShown) {
@@ -894,7 +894,7 @@ class Game {
       for (const g of this.crew) Art.drawRobotGirl(ctx, g, this.t);
     }
 
-    Art.drawBongdroid(ctx, this.player, this.t);
+    Art.drawPoopCop(ctx, this.player, this.t);
     // the bong sits in FRONT of the pair so the reunion reads clearly
     if (this.party && this.party.bongShown) {
       Art.drawBongTable(ctx, level.plazaTable.x, level.plazaTable.y, this.t,
