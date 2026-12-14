@@ -3,13 +3,16 @@
 A 2D side-scrolling platformer you play as **Bongdroid** — the Poop Policeman, a mound of
 poop in a police uniform who is *very* stoned (half-lidded eyes, lazy wobble, permanent
 stink trail, loyal flies, random giggle fits). Fight or
-blaster past three stages of security droids, plasma pits, spike strips and timing
-lasers. Stage 3 ends in the **OVERSEER PRIME** boss arena: drop the big scary robot,
-the cage opens, and Bluntborg is free for the full celebration — disco lights,
-fireworks, and the chili-dog crew. Score-based, with a leaderboard for you and your friends.
+blaster your way down **SEWER ROUTE 7** past three stages of gross sewer critters
+(giant cockroaches, echolocating bats, mutant toads, gunk-spitting pipe rats), toxic
+sludge pits, rusted rebar and timing lasers. Stage 3 ends in the **OVERSEER PRIME**
+boss arena: drop the colossal mutant rat tyrant, the cage opens, and Bluntborg is
+free for the full celebration — disco lights, fireworks, and the chili-dog crew.
+Score-based, with a leaderboard for you and your friends.
 
 - **Zero dependencies** — vanilla JS + canvas, no build step, no frameworks.
-- **Procedural art** — every visual is drawn in code: deep neon red + shiny matte silver.
+- **Procedural art** — every visual is drawn in code: grimy sewer stone, moss, slime
+  and rust under sickly green light, with neon red kept as the danger accent.
 - **Real background music** — your `.ogg` tracks loop as a playlist (`music/`), with a
   synthesized fallback for browsers that can't play them. SFX are synthesized (WebAudio).
 - **Keyboard + mouse + gamepad** — standard gamepad mapping supported (Xbox/PS layouts).
@@ -36,10 +39,10 @@ and the game falls back to local scores.)
 | Gamepad | left stick/d-pad move · **right stick = aim** · `A` jump · `X`/`B`/`RT` aimed blaster · `Start` pause · d-pad + `A` navigate menus |
 
 Jump is variable-height (release early for a short hop), with coyote time and jump
-buffering, so it feels forgiving. The **energy blaster** zaps droids from a distance
-(+100 each) and is the *only* way to hurt the boss. Stomping droids from above also
-works (+150) — except **spiked droids**: their crown makes stomping hurt, zap them
-instead. Touching a live droid (or lasers, spikes, plasma) costs a chassis cell.
+buffering, so it feels forgiving. The **energy blaster** zaps critters from a distance
+(+100 each) and is the *only* way to hurt the boss. Stomping critters from above also
+works (+150) — except **quill roaches**: their chitin crown makes stomping hurt, zap them
+instead. Touching a live critter (or lasers, rebar, sludge) costs a chassis cell.
 You have 3; clearing a stage repairs one.
 
 ## Scoring
@@ -56,7 +59,7 @@ You have 3; clearing a stage repairs one.
 | Reunion bonus (finale) | +1000 |
 | Time bonus | +5 per second under 720 s |
 
-Checkpoints light up as you pass them; falling in plasma or losing all 3 chassis cells
+Checkpoints light up as you pass them; falling in the sludge or losing all 3 chassis cells
 ends the run (game over still submits your score).
 
 ## Music
@@ -129,11 +132,11 @@ js/
   input.js            keyboard + mouse + gamepad -> one input snapshot
   audio.js            WebAudio SFX + synthesized music fallback
   music.js            .ogg playlist player (fade, duck, mute, fallback flag)
-  art.js              all procedural drawing (robots, boss, crew, level, parallax)
+  art.js              all procedural drawing (sewer level, poop cop, critters, boss, crew)
   level.js            three stages of level data + moving solids + lasers
   player.js           Bongdroid (the poop policeman) physics: coyote, buffer,
                       variable jump, stink trail, giggles
-  enemy.js            sweeper/spiker/drone/hopbot/sentry droids + OVERSEER PRIME
+  enemy.js            sewer critters (roach/bat/toad/pipe rat) + OVERSEER PRIME
   physics.js          AABB collision helpers (one-way platforms included)
   camera.js           follow camera with lookahead + shake
   particles.js        smoke, sparks, confetti, fireworks, crumbs, score popups
@@ -149,7 +152,7 @@ scripts/test.js       logic smoke tests        (npm test)
 
 Everything is in `js/config.js`: gravity, jump feel, scoring values, lives, boss HP,
 palette, music tracks. Level geometry is plain data in `js/level.js` (ground/platform/
-plasma/spike/laser helpers) — add a platform or move a drone by editing one line.
+plasma/spike/laser helpers) — add a platform or move a bat by editing one line.
 
 ## Dev notes
 

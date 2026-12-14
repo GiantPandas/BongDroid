@@ -24,7 +24,7 @@ export function buildLevel(stage = 0) {
   return stageOne();
 }
 
-// ---------- STAGE 1: Reunion Route 7 (the original run home) ----------
+// ---------- STAGE 1: Sewer Route 7 (the original run home) ----------
 
 function stageOne() {
   const solids = [
@@ -82,7 +82,7 @@ function stageOne() {
       { x: 6500, groundY: GROUND_Y, active: false },
     ],
     signs: [
-      { x: 250, y: 480, text: 'REUNION ROUTE 7 \u2192' },
+      { x: 250, y: 480, text: 'SEWER ROUTE 7 \u2192' },
       { x: 640, y: 505, text: 'SMOOTH RUNS ONLY' },
       { x: 4450, y: 470, text: 'LASER YARD - TIME IT' },
       { x: 6780, y: 500, text: 'SIGNAL STRONG HERE \u2192' },
@@ -164,7 +164,7 @@ function stageTwo() {
     ],
     signs: [
       { x: 300, y: 480, text: 'STAGE 2 - BLUNTBORG TRAIL \u2192' },
-      { x: 4600, y: 470, text: 'SENTRY GRID - KEEP MOVING' },
+      { x: 4600, y: 470, text: 'PIPE RAT NEST - KEEP MOVING' },
       { x: 6700, y: 480, text: 'SIGNAL STRONGER \u2192' },
     ],
     spawn: { x: 120, y: GROUND_Y - 60 },

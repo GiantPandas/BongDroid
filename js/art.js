@@ -1,5 +1,7 @@
 // Procedural art: every visual in the game is drawn with canvas vectors.
-// Theme: deep neon red + shiny matte silver, futuristic robotic atmosphere.
+// Theme: a stinking sewer - grimy stone, moss, slime and rust under sickly
+// green light. Neon red survives only as the danger/UI accent (lasers, boss
+// core, checkpoints) so hazards stay readable against the green gloom.
 
 import { PALETTE as P, VIEW } from './config.js';
 
@@ -40,6 +42,30 @@ function rgba(hex, a) {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
+// ---------- sewer palette ----------
+
+const SEWER = {
+  deep: '#060805',
+  gloomMid: '#0d130b',
+  gloomLow: '#141c0e',
+  wallTop: '#2c3327',
+  wallBot: '#1b211a',
+  stoneTop: '#3d4437',
+  stoneBot: '#262c22',
+  seam: 'rgba(8,10,6,0.5)',
+  moss: '#5d7a3c',
+  slime: '#8fc94e',
+  slimeBright: '#c2f276',
+  rust: '#7a5228',
+  rustMid: '#96682f',
+  rustBright: '#c48a3c',
+  ironDark: '#23281f',
+  water: '#22301c',
+  fur: '#6a5a44',
+  furDark: '#4a3e2e',
+  furLight: '#8a7a5e',
+};
+
 // ---------- background (pre-rendered parallax tiles) ----------
 
 const TILE_W = 1600;
@@ -55,55 +81,71 @@ function makeTile(draw) {
 function buildFarTile() {
   return makeTile((ctx) => {
     const rnd = mulberry32(1337);
-    // sky
+    // deep tunnel gloom (sickly green-black)
     const sky = ctx.createLinearGradient(0, 0, 0, VIEW.height);
-    sky.addColorStop(0, '#07060c');
-    sky.addColorStop(0.65, '#120a16');
-    sky.addColorStop(1, '#1c0e1a');
+    sky.addColorStop(0, SEWER.deep);
+    sky.addColorStop(0.65, SEWER.gloomMid);
+    sky.addColorStop(1, SEWER.gloomLow);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, TILE_W, VIEW.height);
-    // stars
-    for (let i = 0; i < 130; i++) {
-      const x = rnd() * TILE_W, y = rnd() * VIEW.height * 0.55;
-      const a = 0.15 + rnd() * 0.5;
-      ctx.fillStyle = `rgba(223,227,234,${a})`;
-      ctx.fillRect(x, y, rnd() < 0.15 ? 2 : 1, rnd() < 0.15 ? 2 : 1);
+    // receding tunnel arches: a colonnade of stone ribs repeating down the drain
+    for (let i = 0; i < 4; i++) {
+      const ax = i * (TILE_W / 4) + 200;
+      const aw = 300, ah = VIEW.height * 0.62;
+      ctx.strokeStyle = 'rgba(70,84,58,0.5)';
+      ctx.lineWidth = 14 - i;
+      ctx.beginPath();
+      ctx.moveTo(ax - aw / 2, VIEW.height);
+      ctx.lineTo(ax - aw / 2, VIEW.height - ah + aw / 2);
+      ctx.arc(ax, VIEW.height - ah + aw / 2, aw / 2, Math.PI, 0);
+      ctx.lineTo(ax + aw / 2, VIEW.height);
+      ctx.stroke();
+      // dark mouth inside the arch
+      ctx.fillStyle = 'rgba(4,6,3,0.75)';
+      ctx.beginPath();
+      ctx.moveTo(ax - aw / 2 + 10, VIEW.height);
+      ctx.lineTo(ax - aw / 2 + 10, VIEW.height - ah + aw / 2);
+      ctx.arc(ax, VIEW.height - ah + aw / 2, aw / 2 - 10, Math.PI, 0);
+      ctx.lineTo(ax + aw / 2 - 10, VIEW.height);
+      ctx.closePath();
+      ctx.fill();
+      // sickly glow pooling at the arch base
+      const pg = ctx.createRadialGradient(ax, VIEW.height - 20, 4, ax, VIEW.height - 20, 160);
+      pg.addColorStop(0, 'rgba(143,201,78,0.10)');
+      pg.addColorStop(1, 'rgba(143,201,78,0)');
+      ctx.fillStyle = pg;
+      ctx.fillRect(ax - 160, VIEW.height - 180, 320, 180);
     }
-    // horizon glow
-    const hg = ctx.createLinearGradient(0, VIEW.height * 0.55, 0, VIEW.height * 0.8);
-    hg.addColorStop(0, 'rgba(255,34,68,0)');
-    hg.addColorStop(1, 'rgba(255,34,68,0.10)');
-    ctx.fillStyle = hg;
-    ctx.fillRect(0, VIEW.height * 0.55, TILE_W, VIEW.height * 0.25);
-    // distant megatowers
-    let x = -40;
-    while (x < TILE_W + 40) {
-      const w = 50 + rnd() * 110;
-      const h = 120 + rnd() * 260;
-      const top = VIEW.height * 0.78 - h;
-      ctx.fillStyle = '#140f1c';
-      ctx.fillRect(x, top, w, h + 40);
-      // sparse lit windows
-      for (let wy = top + 12; wy < VIEW.height * 0.78 - 10; wy += 16) {
-        for (let wx = x + 8; wx < x + w - 8; wx += 14) {
-          const r = rnd();
-          if (r < 0.06) {
-            ctx.fillStyle = r < 0.015 ? 'rgba(255,34,68,0.55)' : 'rgba(154,162,176,0.28)';
-            ctx.fillRect(wx, wy, 4, 6);
-          }
-        }
-      }
-      // antenna
-      if (rnd() < 0.4) {
-        ctx.strokeStyle = '#221a2c';
-        ctx.beginPath();
-        ctx.moveTo(x + w / 2, top);
-        ctx.lineTo(x + w / 2, top - 24 - rnd() * 30);
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(255,34,68,0.7)';
-        ctx.fillRect(x + w / 2 - 1.5, top - 26 - rnd() * 28, 3, 3);
-      }
-      x += w + 14 + rnd() * 60;
+    // ceiling pipe run with flanges and drips
+    ctx.fillStyle = '#1c2318';
+    ctx.fillRect(0, 54, TILE_W, 16);
+    ctx.fillStyle = 'rgba(90,110,70,0.18)';
+    ctx.fillRect(0, 54, TILE_W, 3);
+    for (let fx = 60; fx < TILE_W; fx += 220) {
+      ctx.fillStyle = '#242c1e';
+      ctx.fillRect(fx, 50, 12, 24);
+      // drip streak under the flange
+      ctx.strokeStyle = 'rgba(30,44,20,0.5)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(fx + 6, 76);
+      ctx.lineTo(fx + 6, 76 + 40 + rnd() * 90);
+      ctx.stroke();
+    }
+    // watching eyes: pairs of tiny red glints in the dark arch mouths
+    for (let i = 0; i < 7; i++) {
+      const ex = rnd() * TILE_W;
+      const ey = VIEW.height * 0.6 + rnd() * VIEW.height * 0.3;
+      const a = 0.25 + rnd() * 0.4;
+      ctx.fillStyle = `rgba(255,34,68,${a})`;
+      ctx.fillRect(ex, ey, 2, 2);
+      ctx.fillRect(ex + 6, ey, 2, 2);
+    }
+    // drifting dust motes (instead of stars)
+    for (let i = 0; i < 90; i++) {
+      const x = rnd() * TILE_W, y = rnd() * VIEW.height * 0.7;
+      ctx.fillStyle = `rgba(160,180,130,${0.04 + rnd() * 0.10})`;
+      ctx.fillRect(x, y, rnd() < 0.2 ? 2 : 1, 1);
     }
   });
 }
@@ -111,49 +153,114 @@ function buildFarTile() {
 function buildMidTile() {
   return makeTile((ctx) => {
     const rnd = mulberry32(4242);
-    let x = -60;
-    while (x < TILE_W + 60) {
-      const w = 90 + rnd() * 160;
-      const h = 180 + rnd() * 300;
-      const top = VIEW.height * 0.84 - h;
-      // building body
-      const grad = ctx.createLinearGradient(0, top, 0, top + h);
-      grad.addColorStop(0, '#1e1526');
-      grad.addColorStop(1, '#160f1d');
-      ctx.fillStyle = grad;
-      ctx.fillRect(x, top, w, h + 60);
-      // edge highlight
-      ctx.fillStyle = 'rgba(154,162,176,0.10)';
-      ctx.fillRect(x, top, 2, h);
-      // window grid
-      for (let wy = top + 14; wy < top + h - 8; wy += 20) {
-        for (let wx = x + 10; wx < x + w - 10; wx += 18) {
-          const r = rnd();
-          if (r < 0.22) {
-            ctx.fillStyle = r < 0.04 ? 'rgba(255,34,68,0.5)' : 'rgba(154,162,176,0.16)';
-            ctx.fillRect(wx, wy, 7, 9);
-          }
+    // masonry wall base
+    const wall = ctx.createLinearGradient(0, 0, 0, VIEW.height);
+    wall.addColorStop(0, SEWER.wallTop);
+    wall.addColorStop(1, SEWER.wallBot);
+    ctx.fillStyle = wall;
+    ctx.fillRect(-60, 0, TILE_W + 120, VIEW.height);
+    // brick courses with per-brick shading variance
+    const BH = 26, BW = 54;
+    for (let row = 0; row * BH < VIEW.height; row++) {
+      const y = row * BH;
+      const off = (row % 2) * (BW / 2);
+      for (let bx = -60 - off; bx < TILE_W + 60; bx += BW) {
+        const r = rnd();
+        if (r < 0.10) ctx.fillStyle = 'rgba(8,10,6,0.35)';          // missing/dark brick
+        else if (r < 0.22) ctx.fillStyle = 'rgba(93,122,60,0.10)';  // mossy brick
+        else if (r < 0.34) ctx.fillStyle = 'rgba(10,12,8,0.18)';    // soot
+        else continue;
+        ctx.fillRect(bx + 1, y + 1, BW - 2, BH - 2);
+      }
+      ctx.strokeStyle = 'rgba(8,10,6,0.4)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-60, y);
+      ctx.lineTo(TILE_W + 60, y);
+      ctx.stroke();
+    }
+    // horizontal pipes with joints, valves and drips
+    for (const py of [86, VIEW.height * 0.46]) {
+      ctx.fillStyle = '#2a3222';
+      ctx.fillRect(-60, py, TILE_W + 120, 18);
+      ctx.fillStyle = 'rgba(150,104,47,0.25)'; // rust bloom on the pipe
+      for (let rx = rnd() * 90; rx < TILE_W; rx += 160 + rnd() * 120) {
+        ctx.fillRect(rx, py, 30 + rnd() * 40, 18);
+      }
+      ctx.fillStyle = 'rgba(190,210,160,0.10)'; // top highlight
+      ctx.fillRect(-60, py, TILE_W + 120, 3);
+      for (let jx = 40; jx < TILE_W; jx += 260 + rnd() * 140) {
+        // joint flange
+        ctx.fillStyle = '#39432e';
+        ctx.fillRect(jx - 5, py - 4, 26, 26);
+        // valve wheel on some joints
+        if (rnd() < 0.5) {
+          ctx.strokeStyle = SEWER.rustMid;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(jx + 8, py - 14, 9, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(jx + 8, py - 14);
+          ctx.lineTo(jx + 8, py - 2);
+          ctx.stroke();
         }
+        // drip streak below the joint
+        ctx.strokeStyle = 'rgba(60,90,35,0.4)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(jx + 8, py + 22);
+        ctx.lineTo(jx + 8, py + 22 + 50 + rnd() * 120);
+        ctx.stroke();
       }
-      // neon signs
-      if (rnd() < 0.55) {
-        const sy = top + 20 + rnd() * (h * 0.5);
-        const sw = 10 + rnd() * 16, sh = 40 + rnd() * 70;
-        glow(ctx, P.neonRed, 14);
-        ctx.fillStyle = 'rgba(255,34,68,0.75)';
-        ctx.fillRect(x + w - sw - 8, sy, sw, sh);
-        noGlow(ctx);
-        ctx.fillStyle = 'rgba(255,255,255,0.5)';
-        ctx.fillRect(x + w - sw - 8 + sw / 2 - 1, sy + 4, 2, sh - 8);
+    }
+    // caged wall lamps every so often: dim amber-green pools of light
+    for (let lx = 130; lx < TILE_W; lx += 420 + rnd() * 160) {
+      const ly = 150 + rnd() * 120;
+      const lg = ctx.createRadialGradient(lx, ly, 4, lx, ly, 130);
+      lg.addColorStop(0, 'rgba(196,220,110,0.16)');
+      lg.addColorStop(0.5, 'rgba(143,201,78,0.06)');
+      lg.addColorStop(1, 'rgba(143,201,78,0)');
+      ctx.fillStyle = lg;
+      ctx.fillRect(lx - 130, ly - 130, 260, 260);
+      // cage
+      ctx.fillStyle = '#1a1f14';
+      ctx.fillRect(lx - 9, ly - 9, 18, 18);
+      ctx.fillStyle = 'rgba(220,240,150,0.7)';
+      ctx.beginPath();
+      ctx.arc(lx, ly, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#39432e';
+      ctx.lineWidth = 1.5;
+      for (let b = -1; b <= 1; b++) {
+        ctx.beginPath();
+        ctx.moveTo(lx + b * 5, ly - 9);
+        ctx.lineTo(lx + b * 5, ly + 9);
+        ctx.stroke();
       }
-      if (rnd() < 0.35) {
-        const sy = top + h * 0.3 + rnd() * h * 0.4;
-        glow(ctx, P.ember, 10);
-        ctx.fillStyle = 'rgba(255,122,60,0.6)';
-        ctx.fillRect(x + 6, sy, 26 + rnd() * 30, 6);
-        noGlow(ctx);
+    }
+    // wall grates with slime-green light seeping through
+    for (let i = 0; i < 3; i++) {
+      const gx = rnd() * TILE_W, gy = VIEW.height * 0.55 + rnd() * VIEW.height * 0.3;
+      ctx.fillStyle = '#10140c';
+      ctx.fillRect(gx, gy, 46, 34);
+      ctx.fillStyle = 'rgba(143,201,78,0.22)';
+      for (let sy = gy + 4; sy < gy + 30; sy += 7) {
+        ctx.fillRect(gx + 3, sy, 40, 3);
       }
-      x += w + 20 + rnd() * 70;
+      ctx.strokeStyle = '#39432e';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(gx, gy, 46, 34);
+    }
+    // slime streaks weeping down from the ceiling
+    for (let i = 0; i < 12; i++) {
+      const sx = rnd() * TILE_W;
+      const sl = 60 + rnd() * 180;
+      const sg = ctx.createLinearGradient(0, 0, 0, sl);
+      sg.addColorStop(0, 'rgba(93,122,60,0.20)');
+      sg.addColorStop(1, 'rgba(93,122,60,0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(sx, 0, 3 + rnd() * 3, sl);
     }
   });
 }
@@ -177,20 +284,20 @@ export function drawBackground(ctx, camX, t) {
   if (off > 0) off -= TILE_W;
   ctx.drawImage(mid, off, 0);
   ctx.drawImage(mid, off + TILE_W, 0);
-  // slow pulsing horizon haze
+  // slow pulsing miasma rising off the sludge
   const pulse = 0.05 + 0.03 * Math.sin(t * 0.7);
   const hg = ctx.createLinearGradient(0, VIEW.height * 0.6, 0, VIEW.height);
-  hg.addColorStop(0, 'rgba(255,34,68,0)');
-  hg.addColorStop(1, `rgba(255,34,68,${pulse})`);
+  hg.addColorStop(0, 'rgba(143,201,78,0)');
+  hg.addColorStop(1, `rgba(143,201,78,${pulse})`);
   ctx.fillStyle = hg;
   ctx.fillRect(0, VIEW.height * 0.6, VIEW.width, VIEW.height * 0.4);
 }
 
-/** Faint vertical grid lines in world space (drawn inside the camera transform). */
+/** Faint vertical seep streaks in world space (drawn inside the camera transform). */
 export function drawWorldGrid(ctx, camX, levelW) {
   const spacing = 160;
   const startX = Math.floor(camX / spacing) * spacing;
-  ctx.strokeStyle = 'rgba(255,34,68,0.05)';
+  ctx.strokeStyle = 'rgba(143,201,78,0.05)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let x = startX; x < camX + VIEW.width + spacing; x += spacing) {
@@ -204,28 +311,29 @@ export function drawWorldGrid(ctx, camX, levelW) {
 
 export function drawSolid(ctx, s, t) {
   const { x, y, w, h } = s;
-  // matte silver body
+  // grimy concrete block, damp at the bottom
   const grad = ctx.createLinearGradient(0, y, 0, y + h);
-  grad.addColorStop(0, P.silverMatteTop);
-  grad.addColorStop(0.12, '#5d6472');
-  grad.addColorStop(1, P.silverMatteBot);
+  grad.addColorStop(0, SEWER.stoneTop);
+  grad.addColorStop(0.12, '#343b2e');
+  grad.addColorStop(1, SEWER.stoneBot);
   ctx.fillStyle = grad;
   ctx.fillRect(x, y, w, h);
-  // neon top edge
-  glow(ctx, P.neonRed, 10);
-  ctx.fillStyle = P.neonRed;
+  // slime-coated top edge (the landing cue - bright against the dark stone)
+  glow(ctx, SEWER.slime, 10);
+  ctx.fillStyle = SEWER.slime;
   ctx.fillRect(x, y, w, 3);
   noGlow(ctx);
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.fillStyle = 'rgba(230,255,200,0.5)';
   ctx.fillRect(x, y, w, 1);
-  // rivets + seams
-  ctx.fillStyle = 'rgba(10,8,18,0.35)';
-  for (let rx = x + 24; rx < x + w - 12; rx += 48) {
-    ctx.beginPath();
-    ctx.arc(rx, y + 10, 2.4, 0, Math.PI * 2);
+  // slime droplets hanging off the edge
+  ctx.fillStyle = rgba(SEWER.slime, 0.8);
+  for (let dx = x + 24; dx < x + w - 12; dx += 48) {
+    const dl = 3 + ((dx * 7919) % 5); // deterministic per position
+    rr(ctx, dx, y + 2, 3, dl, 1.5);
     ctx.fill();
   }
-  ctx.strokeStyle = 'rgba(10,8,18,0.25)';
+  // masonry seams + embedded rubble
+  ctx.strokeStyle = SEWER.seam;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let sx = x + 96; sx < x + w; sx += 96) {
@@ -233,21 +341,36 @@ export function drawSolid(ctx, s, t) {
     ctx.lineTo(sx, y + h);
   }
   ctx.stroke();
-  // hover thrusters under floating platforms
+  ctx.fillStyle = 'rgba(8,10,6,0.35)';
+  for (let rx = x + 24; rx < x + w - 12; rx += 48) {
+    ctx.beginPath();
+    ctx.arc(rx, y + 12, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // moss patches on the face (deterministic)
+  const rnd = mulberry32(Math.floor(x * 31 + y));
+  ctx.fillStyle = rgba(SEWER.moss, 0.25);
+  for (let i = 0; i < Math.max(1, Math.floor(w / 90)); i++) {
+    const mx = x + rnd() * w, my = y + 8 + rnd() * Math.max(4, h - 14);
+    ctx.beginPath();
+    ctx.ellipse(mx, my, 6 + rnd() * 10, 3 + rnd() * 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // slime dripping off floating platforms (no thrusters down here)
   if (s.type === 'platform' || s.type === 'moving') {
     const flick = 0.6 + 0.4 * Math.sin(t * 9 + x);
     for (let tx = x + 10; tx < x + w - 8; tx += Math.max(24, w / 3)) {
       const tw = Math.min(14, x + w - 4 - tx);
       if (tw <= 0) continue;
       const tg = ctx.createLinearGradient(0, y + h, 0, y + h + 10);
-      tg.addColorStop(0, `rgba(255,122,60,${0.5 * flick})`);
-      tg.addColorStop(1, 'rgba(255,122,60,0)');
+      tg.addColorStop(0, `rgba(143,201,78,${0.45 * flick})`);
+      tg.addColorStop(1, 'rgba(143,201,78,0)');
       ctx.fillStyle = tg;
       ctx.fillRect(tx, y + h, tw, 10);
     }
     if (s.type === 'moving') {
-      glow(ctx, P.neonRedBright, 8);
-      ctx.strokeStyle = `rgba(255,84,112,${0.5 + 0.3 * Math.sin(t * 4)})`;
+      glow(ctx, SEWER.slimeBright, 8);
+      ctx.strokeStyle = `rgba(194,242,118,${0.5 + 0.3 * Math.sin(t * 4)})`;
       ctx.lineWidth = 1.5;
       ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
       noGlow(ctx);
@@ -257,12 +380,21 @@ export function drawSolid(ctx, s, t) {
 
 export function drawSpike(ctx, hz) {
   const { x, y, w, h } = hz;
-  ctx.fillStyle = '#20141c';
+  // rusted anchor plate
+  ctx.fillStyle = SEWER.ironDark;
   ctx.fillRect(x, y + h - 5, w, 5);
-  glow(ctx, P.neonRed, 8);
-  ctx.fillStyle = P.silverMid;
+  ctx.fillStyle = rgba(SEWER.rust, 0.5);
+  for (let rx = x + 8; rx < x + w - 4; rx += 26) {
+    ctx.fillRect(rx, y + h - 4, 5, 3);
+  }
+  // jagged broken rebar shards, danger-red hot tips
   const n = Math.max(1, Math.round(w / 18));
   const sw = w / n;
+  const sg = ctx.createLinearGradient(0, y, 0, y + h);
+  sg.addColorStop(0, '#6e6a5c');
+  sg.addColorStop(1, SEWER.rust);
+  glow(ctx, P.neonRed, 8);
+  ctx.fillStyle = sg;
   ctx.beginPath();
   for (let i = 0; i < n; i++) {
     const sx = x + i * sw;
@@ -279,15 +411,16 @@ export function drawSpike(ctx, hz) {
 
 export function drawPlasma(ctx, hz, t) {
   const { x, y, w, h } = hz;
+  // toxic sludge pool (the 'plasma' hazard, now organic)
   const grad = ctx.createLinearGradient(0, y, 0, y + h);
-  grad.addColorStop(0, 'rgba(255,122,60,0.9)');
-  grad.addColorStop(0.35, 'rgba(255,34,68,0.75)');
-  grad.addColorStop(1, 'rgba(126,15,42,0.55)');
+  grad.addColorStop(0, 'rgba(178,232,96,0.9)');
+  grad.addColorStop(0.35, 'rgba(110,160,50,0.8)');
+  grad.addColorStop(1, 'rgba(44,68,22,0.6)');
   ctx.fillStyle = grad;
   ctx.fillRect(x, y, w, h);
-  // wavy surface
-  glow(ctx, P.ember, 14);
-  ctx.strokeStyle = 'rgba(255,190,120,0.9)';
+  // wavy surface scum
+  glow(ctx, SEWER.slimeBright, 14);
+  ctx.strokeStyle = 'rgba(220,255,160,0.9)';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   for (let px = 0; px <= w; px += 6) {
@@ -297,7 +430,7 @@ export function drawPlasma(ctx, hz, t) {
   }
   ctx.stroke();
   noGlow(ctx);
-  // rising bubbles (deterministic)
+  // rising gas bubbles (deterministic)
   const rnd = mulberry32(Math.floor(x));
   for (let i = 0; i < 7; i++) {
     const bx = x + rnd() * w;
@@ -306,7 +439,7 @@ export function drawPlasma(ctx, hz, t) {
     const by = y + h - phase;
     if (by < y) continue;
     const a = Math.max(0, 0.5 - phase / (h + 40));
-    ctx.fillStyle = `rgba(255,170,110,${a})`;
+    ctx.fillStyle = `rgba(210,245,150,${a})`;
     ctx.beginPath();
     ctx.arc(bx, by, 2 + rnd() * 3, 0, Math.PI * 2);
     ctx.fill();
@@ -346,14 +479,14 @@ export function drawLaser(ctx, hz, t) {
 
 export function drawCheckpoint(ctx, cp, t) {
   const { x, y, active } = cp; // y = ground top
-  // base
-  ctx.fillStyle = P.silverDark;
+  // base (rusted iron plate)
+  ctx.fillStyle = SEWER.ironDark;
   rr(ctx, x - 14, y - 8, 28, 8, 2); ctx.fill();
-  // pole
+  // pole (old rusty pipe)
   const grad = ctx.createLinearGradient(x - 3, 0, x + 3, 0);
-  grad.addColorStop(0, '#6a7280');
-  grad.addColorStop(0.5, P.silver);
-  grad.addColorStop(1, '#565e6c');
+  grad.addColorStop(0, '#5a4326');
+  grad.addColorStop(0.5, SEWER.rustMid);
+  grad.addColorStop(1, '#4a3820');
   ctx.fillStyle = grad;
   ctx.fillRect(x - 3, y - 72, 6, 64);
   // orb
@@ -892,7 +1025,7 @@ export function drawBongTable(ctx, x, y, t, scale = 1) {
 
 // ---------- enemies ----------
 
-/** Sweeper: small ground-patrolling bot with a scanning eye. */
+/** Sweeper: a giant sewer cockroach skitters along the ground. The spiky one wears chitin quills - stomping it hurts, blaster it instead. */
 export function drawSweeper(ctx, e, t) {
   const { x, y, w, h, dir, dead, deadTimer } = e;
   ctx.save();
@@ -903,36 +1036,74 @@ export function drawSweeper(ctx, e, t) {
     ctx.translate(-(x + w / 2), -(y + h));
     ctx.globalAlpha = Math.max(0, 1 - deadTimer * 2);
   }
-  // wheels
-  ctx.fillStyle = '#232833';
-  for (const wx of [x + 8, x + w - 8]) {
-    ctx.beginPath();
-    ctx.arc(wx, y + h - 4, 5, 0, Math.PI * 2);
-    ctx.fill();
+  const face = dir >= 0 ? 1 : -1;
+  const cx = x + w / 2;
+  const cy = y + h * 0.55;
+  // six skittering legs
+  ctx.strokeStyle = '#33261a';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    for (const side of [-1, 1]) {
+      const ph = t * 11 + i * 1.4 + (side > 0 ? 0 : Math.PI) + x * 0.05;
+      const wig = Math.sin(ph) * 2.5;
+      const lx = cx - 9 + i * 9;
+      ctx.beginPath();
+      ctx.moveTo(lx, cy + 2);
+      ctx.lineTo(lx + wig * 0.5, y + h - 7);
+      ctx.lineTo(lx + side * 3 + wig, y + h - 1);
+      ctx.stroke();
+    }
   }
-  ctx.strokeStyle = '#4a5160';
-  ctx.lineWidth = 1.5;
-  const spin = t * 6 * dir;
-  for (const wx of [x + 8, x + w - 8]) {
+  // glossy segmented carapace
+  const grad = ctx.createLinearGradient(0, y, 0, y + h);
+  grad.addColorStop(0, '#6b5230');
+  grad.addColorStop(1, '#3d2e1a');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.ellipse(cx - face * 2, cy, w / 2 - 2, h * 0.42, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // segment creases
+  ctx.strokeStyle = 'rgba(30,22,12,0.5)';
+  ctx.lineWidth = 1.2;
+  for (let i = -1; i <= 1; i++) {
+    const sx = cx - face * 2 + i * 6;
     ctx.beginPath();
-    ctx.moveTo(wx - Math.cos(spin) * 4, y + h - 4 - Math.sin(spin) * 4);
-    ctx.lineTo(wx + Math.cos(spin) * 4, y + h - 4 + Math.sin(spin) * 4);
+    ctx.moveTo(sx, cy - h * 0.36);
+    ctx.quadraticCurveTo(sx + face * 3, cy, sx, cy + h * 0.36);
     ctx.stroke();
   }
-  // body
-  const grad = ctx.createLinearGradient(0, y, 0, y + h);
-  grad.addColorStop(0, '#79808e');
-  grad.addColorStop(1, '#454c5a');
-  ctx.fillStyle = grad;
-  rr(ctx, x + 2, y + 2, w - 4, h - 8, 6);
+  // wet sheen
+  ctx.fillStyle = 'rgba(200,170,110,0.25)';
+  ctx.beginPath();
+  ctx.ellipse(cx - face * 4, cy - h * 0.18, w / 4, 2.4, -0.2 * face, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(10,8,18,0.4)';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  // spiked crown - stomping this one hurts, blaster it instead
+  // head + swaying antennae
+  const hx = cx + face * (w / 2 - 5);
+  ctx.fillStyle = '#2e2214';
+  ctx.beginPath();
+  ctx.ellipse(hx, cy + 2, 5, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#3d2e1a';
+  ctx.lineWidth = 1.4;
+  for (let i = 0; i < 2; i++) {
+    const sway = Math.sin(t * 3.4 + i * 1.7) * 3;
+    ctx.beginPath();
+    ctx.moveTo(hx, cy - 2);
+    ctx.quadraticCurveTo(hx + face * (8 + i * 4), y - 2 + i * 5 + sway, hx + face * (14 + i * 6), y + 3 + sway);
+    ctx.stroke();
+  }
+  // beady eye with a red glint (still reads "enemy")
+  glow(ctx, P.neonRed, 5);
+  ctx.fillStyle = P.neonRedBright;
+  ctx.beginPath();
+  ctx.arc(hx + face * 2, cy - 1, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+  noGlow(ctx);
+  // spiky variant: chitin quills along the back
   if (e.spiky) {
     glow(ctx, P.neonRed, 6);
-    ctx.fillStyle = P.silver;
+    ctx.fillStyle = '#8a7a5e';
     ctx.beginPath();
     for (let i = 0; i < 4; i++) {
       const sx = x + 6 + i * 7;
@@ -943,41 +1114,10 @@ export function drawSweeper(ctx, e, t) {
     ctx.fill();
     noGlow(ctx);
   }
-  // scanner eye
-  const eyeX = x + w / 2 + Math.sin(t * 2.5 + x) * (w * 0.22);
-  glow(ctx, P.neonRed, 10);
-  ctx.fillStyle = P.neonRedBright;
-  ctx.beginPath();
-  ctx.arc(eyeX, y + h / 2 - 2, 4.5, 0, Math.PI * 2);
-  ctx.fill();
-  noGlow(ctx);
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.beginPath();
-  ctx.arc(eyeX, y + h / 2 - 2, 1.8, 0, Math.PI * 2);
-  ctx.fill();
-  // scan beam
-  ctx.fillStyle = `rgba(255,34,68,${0.12 + 0.08 * Math.sin(t * 5)})`;
-  ctx.beginPath();
-  ctx.moveTo(eyeX, y + h / 2 - 2);
-  ctx.lineTo(eyeX + dir * 26, y + h + 6);
-  ctx.lineTo(eyeX + dir * 10, y + h + 6);
-  ctx.closePath();
-  ctx.fill();
-  // antenna
-  ctx.strokeStyle = P.silverMid;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(x + w / 2, y + 2);
-  ctx.lineTo(x + w / 2, y - 6);
-  ctx.stroke();
-  ctx.fillStyle = `rgba(255,84,112,${0.5 + 0.5 * Math.sin(t * 7)})`;
-  ctx.beginPath();
-  ctx.arc(x + w / 2, y - 7, 2, 0, Math.PI * 2);
-  ctx.fill();
   ctx.restore();
 }
 
-/** Drone: hovering bot with a thruster glow and bobbing scan cone. */
+/** Drone: a sewer bat flaps its patrol, echolocating with a sickly-green cone. */
 export function drawDrone(ctx, e, t) {
   const { x, y, w, h, dead, deadTimer, dir } = e;
   ctx.save();
@@ -988,8 +1128,11 @@ export function drawDrone(ctx, e, t) {
     ctx.scale(1 - deadTimer, 1 - deadTimer);
     ctx.translate(-(x + w / 2), -(y + h / 2));
   }
-  // scan cone
-  ctx.fillStyle = `rgba(255,34,68,${0.10 + 0.06 * Math.sin(t * 4 + x)})`;
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const flap = Math.sin(t * 13 + x);
+  // echolocation cone (sickly green)
+  ctx.fillStyle = `rgba(143,201,78,${0.10 + 0.06 * Math.sin(t * 4 + x)})`;
   ctx.beginPath();
   ctx.moveTo(x + w / 2 - 4, y + h - 4);
   ctx.lineTo(x + w / 2 + 4, y + h - 4);
@@ -997,35 +1140,48 @@ export function drawDrone(ctx, e, t) {
   ctx.lineTo(x + w / 2 - 14, y + h + 34);
   ctx.closePath();
   ctx.fill();
-  // dome body
-  const grad = ctx.createLinearGradient(0, y, 0, y + h);
-  grad.addColorStop(0, '#828a98');
-  grad.addColorStop(1, '#454c5a');
-  ctx.fillStyle = grad;
+  // leathery wings
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = side < 0 ? '#3d3325' : '#4a3e2e';
+    ctx.beginPath();
+    ctx.moveTo(cx + side * 3, cy - 3);
+    ctx.quadraticCurveTo(cx + side * (w / 2 + 6), cy - 10 - flap * 7, cx + side * (w / 2 + 11), cy - 2 - flap * 9);
+    ctx.quadraticCurveTo(cx + side * (w / 2 + 4), cy + 2 - flap * 3, cx + side * 3, cy + 4);
+    ctx.closePath();
+    ctx.fill();
+    // wing finger ribs
+    ctx.strokeStyle = 'rgba(20,16,10,0.4)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx + side * 4, cy - 2);
+    ctx.lineTo(cx + side * (w / 2 + 7), cy - 4 - flap * 5);
+    ctx.stroke();
+  }
+  // furry body
+  ctx.fillStyle = SEWER.furDark;
   ctx.beginPath();
-  ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, Math.PI, 0);
+  ctx.ellipse(cx, cy, w * 0.26, h * 0.42, 0, 0, Math.PI * 2);
   ctx.fill();
-  rr(ctx, x + 2, y + h / 2 - 2, w - 4, h / 2, 4);
+  // ears
+  ctx.beginPath();
+  ctx.moveTo(cx - 4, cy - h * 0.34);
+  ctx.lineTo(cx - 7, cy - h * 0.34 - 6);
+  ctx.lineTo(cx - 1, cy - h * 0.42);
+  ctx.moveTo(cx + 4, cy - h * 0.34);
+  ctx.lineTo(cx + 7, cy - h * 0.34 - 6);
+  ctx.lineTo(cx + 1, cy - h * 0.42);
   ctx.fill();
-  // eye band
-  glow(ctx, P.neonRed, 9);
+  // eyes: red glints in the gloom, leaning into the flight direction
+  const eyeX = cx + (dir >= 0 ? 2 : -2);
+  glow(ctx, P.neonRed, 7);
   ctx.fillStyle = P.neonRedBright;
-  const eyeX = x + w / 2 + Math.sin(t * 3 + x) * 4;
-  rr(ctx, eyeX - 6, y + h / 2 - 1, 12, 4, 2);
+  ctx.beginPath();
+  ctx.arc(eyeX - 2.5, cy - 3, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(eyeX + 2.5, cy - 3, 1.8, 0, Math.PI * 2);
   ctx.fill();
   noGlow(ctx);
-  // thruster glow
-  const flick = 0.6 + 0.4 * Math.sin(t * 11 + x);
-  const tg = ctx.createLinearGradient(0, y + h, 0, y + h + 12);
-  tg.addColorStop(0, `rgba(255,122,60,${0.55 * flick})`);
-  tg.addColorStop(1, 'rgba(255,122,60,0)');
-  ctx.fillStyle = tg;
-  ctx.beginPath();
-  ctx.moveTo(x + w / 2 - 7, y + h - 2);
-  ctx.lineTo(x + w / 2 + 7, y + h - 2);
-  ctx.lineTo(x + w / 2, y + h + 12);
-  ctx.closePath();
-  ctx.fill();
   ctx.restore();
 }
 
@@ -1056,24 +1212,24 @@ export function drawSign(ctx, x, y, text, t) {
 
 export function drawPlazaArch(ctx, x, groundY, t, label = 'REUNION PLAZA') {
   ctx.save();
-  // two pillars
+  // two pillars (stone-filled pipe columns)
   for (const px of [x - 90, x + 90]) {
     const grad = ctx.createLinearGradient(px - 8, 0, px + 8, 0);
-    grad.addColorStop(0, '#565e6c');
-    grad.addColorStop(0.5, P.silver);
-    grad.addColorStop(1, '#454c5a');
+    grad.addColorStop(0, '#3a4132');
+    grad.addColorStop(0.5, SEWER.stoneTop);
+    grad.addColorStop(1, '#2c3226');
     ctx.fillStyle = grad;
     ctx.fillRect(px - 8, groundY - 150, 16, 150);
     glow(ctx, P.neonRed, 10);
     ctx.fillStyle = P.neonRed;
     ctx.fillRect(px - 2, groundY - 146, 4, 142);
     noGlow(ctx);
-    ctx.fillStyle = P.silverDark;
+    ctx.fillStyle = SEWER.ironDark;
     rr(ctx, px - 14, groundY - 8, 28, 8, 2);
     ctx.fill();
   }
-  // top bar
-  ctx.fillStyle = '#3a4150';
+  // top bar (rusted lintel)
+  ctx.fillStyle = '#2c3226';
   rr(ctx, x - 100, groundY - 162, 200, 14, 4);
   ctx.fill();
   glow(ctx, P.neonRedBright, 14);
@@ -1147,15 +1303,15 @@ export function drawReticle(ctx, x, y, t) {
   ctx.restore();
 }
 
-/** Enemy plasma orb (sentry / boss fire). */
+/** Enemy gunk orb (pipe-rat spit / boss volley). */
 export function drawOrb(ctx, o, t) {
   const pulse = 1 + 0.15 * Math.sin(t * 12 + o.x);
   const r = (o.r || 7) * pulse;
   const grad = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, r * 2.2);
   grad.addColorStop(0, 'rgba(255,255,255,0.95)');
-  grad.addColorStop(0.35, 'rgba(255,122,60,0.9)');
-  grad.addColorStop(1, 'rgba(255,34,68,0)');
-  glow(ctx, P.ember, 14);
+  grad.addColorStop(0.35, 'rgba(178,232,96,0.9)');
+  grad.addColorStop(1, 'rgba(90,140,40,0)');
+  glow(ctx, SEWER.slime, 14);
   ctx.fillStyle = grad;
   ctx.beginPath();
   ctx.arc(o.x, o.y, r * 2.2, 0, Math.PI * 2);
@@ -1167,94 +1323,185 @@ export function drawOrb(ctx, o, t) {
   ctx.fill();
 }
 
-// ---------- new droids ----------
+// ---------- sewer critters (ex-droids) ----------
 
-/** Sentry: fixed turret that tracks and fires plasma orbs. */
+/** Sentry: a pipe rat bulging out of a drain mouth, spitting gunk orbs at you. */
 export function drawSentry(ctx, e, t) {
   const { x, y, w, h } = e;
-  const headH = h - 10;
-  // base
-  ctx.fillStyle = P.silverDark;
-  rr(ctx, x - 4, y + h - 10, w + 8, 10, 3);
-  ctx.fill();
-  ctx.fillStyle = '#2c313c';
-  rr(ctx, x + 2, y + h - 6, w - 4, 6, 2);
-  ctx.fill();
-  // turret head
-  const grad = ctx.createLinearGradient(0, y, 0, y + headH);
-  grad.addColorStop(0, '#79808e');
-  grad.addColorStop(1, '#454c5a');
-  ctx.fillStyle = grad;
-  rr(ctx, x, y, w, headH, 6);
-  ctx.fill();
-  // barrel
+  const cx = x + w / 2;
   const dir = e.dir >= 0 ? 1 : -1;
-  ctx.fillStyle = '#3a4150';
-  const bx = dir > 0 ? x + w : x - 10;
-  rr(ctx, bx, y + headH / 2 - 3, 10, 6, 2);
+  const headH = h - 10;
+  // drain mouth set into the floor
+  ctx.fillStyle = SEWER.ironDark;
+  rr(ctx, x - 6, y + h - 12, w + 12, 12, 3);
   ctx.fill();
-  // aiming eye
-  const eyeX = x + w / 2 + dir * 5;
-  glow(ctx, P.neonRed, 10);
+  ctx.fillStyle = '#0c0f08';
+  ctx.beginPath();
+  ctx.ellipse(cx, y + h - 7, w / 2 + 2, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // rat body heaved up out of the pipe
+  const rGrad = ctx.createLinearGradient(0, y, 0, y + headH);
+  rGrad.addColorStop(0, SEWER.furLight);
+  rGrad.addColorStop(1, SEWER.furDark);
+  ctx.fillStyle = rGrad;
+  ctx.beginPath();
+  ctx.ellipse(cx, y + headH * 0.66, w * 0.44, headH * 0.42, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // wet fur strokes
+  ctx.strokeStyle = 'rgba(20,16,10,0.35)';
+  ctx.lineWidth = 1;
+  for (let i = -2; i <= 2; i++) {
+    ctx.beginPath();
+    ctx.moveTo(cx + i * 4, y + headH * 0.4);
+    ctx.lineTo(cx + i * 4 - dir * 3, y + headH * 0.75);
+    ctx.stroke();
+  }
+  // head leaning toward the target
+  const hx = cx + dir * 5;
+  const hy = y + headH * 0.42;
+  // ears (leathery, pink-tinged)
+  ctx.fillStyle = '#7a6250';
+  ctx.beginPath();
+  ctx.arc(hx - dir * 4 - 3, hy - 8, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(hx - dir * 4 + 5, hy - 9, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(168,120,110,0.5)';
+  ctx.beginPath();
+  ctx.arc(hx - dir * 4 - 3, hy - 8, 2.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(hx - dir * 4 + 5, hy - 9, 2.4, 0, Math.PI * 2);
+  ctx.fill();
+  // skull + snout
+  ctx.fillStyle = SEWER.fur;
+  ctx.beginPath();
+  ctx.ellipse(hx, hy, w * 0.3, headH * 0.26, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(hx + dir * (w * 0.2), hy - 2);
+  ctx.quadraticCurveTo(hx + dir * (w * 0.42), hy + 1, hx + dir * (w * 0.46), hy + 4);
+  ctx.quadraticCurveTo(hx + dir * (w * 0.3), hy + 7, hx + dir * (w * 0.18), hy + 5);
+  ctx.closePath();
+  ctx.fill();
+  // beady red eye
+  glow(ctx, P.neonRed, 6);
   ctx.fillStyle = P.neonRedBright;
   ctx.beginPath();
-  ctx.arc(eyeX, y + headH / 2, 5, 0, Math.PI * 2);
+  ctx.arc(hx + dir * 3, hy - 2, 2, 0, Math.PI * 2);
   ctx.fill();
   noGlow(ctx);
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  // nose + twitching whiskers
+  ctx.fillStyle = '#a8786e';
   ctx.beginPath();
-  ctx.arc(eyeX, y + headH / 2, 2, 0, Math.PI * 2);
+  ctx.arc(hx + dir * (w * 0.45), hy + 4, 1.8, 0, Math.PI * 2);
   ctx.fill();
-  // charge glow just before firing
+  ctx.strokeStyle = 'rgba(220,220,200,0.4)';
+  ctx.lineWidth = 1;
+  for (let i = -1; i <= 1; i++) {
+    ctx.beginPath();
+    ctx.moveTo(hx + dir * (w * 0.4), hy + 3);
+    ctx.lineTo(hx + dir * (w * 0.75), hy + 3 + i * 4 + Math.sin(t * 5 + i) * 1.2);
+    ctx.stroke();
+  }
+  // charge glow: gunk welling up at the mouth just before spitting
   if (e.fireTimer < 0.4) {
     const a = 1 - e.fireTimer / 0.4;
-    glow(ctx, P.ember, 12 * a);
-    ctx.fillStyle = `rgba(255,122,60,${0.7 * a})`;
+    glow(ctx, SEWER.slime, 12 * a);
+    ctx.fillStyle = `rgba(178,232,96,${0.7 * a})`;
     ctx.beginPath();
-    ctx.arc(bx + (dir > 0 ? 10 : 0), y + headH / 2, 3 + 2 * a, 0, Math.PI * 2);
+    ctx.arc(hx + dir * (w * 0.5), hy + 4, 3 + 2 * a, 0, Math.PI * 2);
     ctx.fill();
     noGlow(ctx);
   }
 }
 
-/** Hopbot: spring-loaded little bot that hops toward you. */
+/** Hopbot: a mutant sewer toad - warts and all - that hops toward you. */
 export function drawHopbot(ctx, e, t) {
   const { x, y, w, h } = e;
-  // spring legs
-  ctx.strokeStyle = P.silverMid;
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  const coils = 3;
-  ctx.moveTo(x + w / 2, y + h - 1);
-  for (let i = 1; i <= coils * 2; i++) {
-    const cy = y + h - 1 - (i * (h * 0.4) / (coils * 2));
-    ctx.lineTo(x + w / 2 + (i % 2 === 0 ? -5 : 5), cy);
+  const cx = x + w / 2;
+  const air = !e.onGround;
+  const stretch = air ? (e.vy < 0 ? 1.12 : 0.92) : 1;
+  const bodyH = h * 0.62 * stretch;
+  const bodyY = y + h - bodyH;
+  ctx.save();
+  // back legs: folded when grounded, extended in the air
+  ctx.strokeStyle = '#41562a';
+  ctx.lineWidth = 3.5;
+  ctx.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    if (air) {
+      ctx.moveTo(cx + side * (w * 0.3), bodyY + bodyH * 0.6);
+      ctx.lineTo(cx + side * (w * 0.42), y + h - 4);
+      ctx.lineTo(cx + side * (w * 0.5), y + h - 1);
+    } else {
+      ctx.moveTo(cx + side * (w * 0.3), bodyY + bodyH * 0.5);
+      ctx.quadraticCurveTo(cx + side * (w * 0.62), bodyY + bodyH * 0.7, cx + side * (w * 0.44), y + h - 1);
+    }
+    ctx.stroke();
   }
+  // bloated warty body
+  const tGrad = ctx.createLinearGradient(0, bodyY, 0, y + h);
+  tGrad.addColorStop(0, '#6f8a42');
+  tGrad.addColorStop(1, '#41562a');
+  ctx.fillStyle = tGrad;
+  ctx.beginPath();
+  ctx.ellipse(cx, bodyY + bodyH * 0.55, w * 0.46, bodyH * 0.55, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // pale belly
+  ctx.fillStyle = 'rgba(147,168,106,0.7)';
+  ctx.beginPath();
+  ctx.ellipse(cx, bodyY + bodyH * 0.75, w * 0.32, bodyH * 0.3, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // warts with a faint sickly sheen
+  ctx.fillStyle = '#33441f';
+  for (const [wx, wy] of [[-9, 0.35], [7, 0.3], [0, 0.5], [10, 0.6], [-6, 0.65]]) {
+    ctx.beginPath();
+    ctx.arc(cx + wx * (w / 30), bodyY + bodyH * wy, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // bulging eyes on top of the head
+  const eyeY = bodyY + 1;
+  for (let i = 0; i < 2; i++) {
+    const ex = cx - 7 + i * 14;
+    ctx.fillStyle = '#6f8a42';
+    ctx.beginPath();
+    ctx.arc(ex, eyeY, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#d8e0a8';
+    ctx.beginPath();
+    ctx.arc(ex, eyeY - 1, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    glow(ctx, P.neonRed, 4);
+    ctx.fillStyle = '#2a1e10';
+    ctx.beginPath();
+    ctx.arc(ex + (e.dir || 1) * 1, eyeY - 1, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    noGlow(ctx);
+  }
+  // permanent toad grin
+  ctx.strokeStyle = '#2c3a1c';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(cx, bodyY + bodyH * 0.55, w * 0.3, 0.15 * Math.PI, 0.85 * Math.PI);
   ctx.stroke();
-  // dome body
-  const grad = ctx.createLinearGradient(0, y, 0, y + h * 0.7);
-  grad.addColorStop(0, '#828a98');
-  grad.addColorStop(1, '#454c5a');
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.ellipse(x + w / 2, y + h * 0.35, w / 2, h * 0.36, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // eye
-  glow(ctx, P.neonRed, 8);
-  ctx.fillStyle = P.neonRedBright;
-  ctx.beginPath();
-  ctx.arc(x + w / 2 + (e.dir || 1) * 4, y + h * 0.32, 4, 0, Math.PI * 2);
-  ctx.fill();
-  noGlow(ctx);
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.beginPath();
-  ctx.arc(x + w / 2 + (e.dir || 1) * 4, y + h * 0.32, 1.6, 0, Math.PI * 2);
-  ctx.fill();
+  // front toes
+  ctx.strokeStyle = '#41562a';
+  ctx.lineWidth = 2;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + side * (w * 0.2), y + h - 6);
+    ctx.lineTo(cx + side * (w * 0.26), y + h - 1);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
-// ---------- boss ----------
+// ---------- the boss critter ----------
 
-/** OVERSEER PRIME: the big scary robot guarding Bluntborg. */
+/** OVERSEER PRIME: a colossal mutated sewer-rat tyrant guarding Bluntborg. */
 export function drawBoss(ctx, b, t) {
   const { x, y, w, h } = b;
   ctx.save();
@@ -1270,44 +1517,73 @@ export function drawBoss(ctx, b, t) {
     ctx.translate(-(x + w / 2), -(y + h));
   }
 
-  // piston legs
-  ctx.fillStyle = '#3a4150';
-  rr(ctx, x + 18, y + h - 40, 34, 40, 6); ctx.fill();
-  rr(ctx, x + w - 52, y + h - 40, 34, 40, 6); ctx.fill();
-  ctx.fillStyle = '#2c313c';
-  rr(ctx, x + 12, y + h - 10, 46, 10, 3); ctx.fill();
-  rr(ctx, x + w - 58, y + h - 10, 46, 10, 3); ctx.fill();
+  // thick rat legs with clawed feet
+  ctx.fillStyle = SEWER.furDark;
+  rr(ctx, x + 18, y + h - 40, 34, 40, 9); ctx.fill();
+  rr(ctx, x + w - 52, y + h - 40, 34, 40, 9); ctx.fill();
+  ctx.fillStyle = '#2a241b';
+  rr(ctx, x + 12, y + h - 10, 46, 10, 4); ctx.fill();
+  rr(ctx, x + w - 58, y + h - 10, 46, 10, 4); ctx.fill();
+  // claws
+  ctx.fillStyle = '#c9c2ae';
+  for (const cx0 of [x + 16, x + w - 54]) {
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(cx0 + i * 14, y + h - 6);
+      ctx.lineTo(cx0 + i * 14 + 5, y + h - 1);
+      ctx.lineTo(cx0 + i * 14 + 9, y + h - 6);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
 
-  // massive matte torso with crack lines
+  // massive hunched torso of matted fur
   const grad = ctx.createLinearGradient(0, y, 0, y + h - 36);
-  grad.addColorStop(0, '#6d7482');
-  grad.addColorStop(0.5, '#4a5160');
-  grad.addColorStop(1, '#343a46');
+  grad.addColorStop(0, '#5a4c3a');
+  grad.addColorStop(0.5, '#443a2c');
+  grad.addColorStop(1, '#2e281e');
   ctx.fillStyle = grad;
-  rr(ctx, x + 8, y + 30, w - 16, h - 66, 10);
+  rr(ctx, x + 8, y + 30, w - 16, h - 66, 16);
   ctx.fill();
 
-  // shoulder cannons
-  ctx.fillStyle = '#3a4150';
-  rr(ctx, x - 6, y + 34, 26, 30, 6); ctx.fill();
-  rr(ctx, x + w - 20, y + 34, 26, 30, 6); ctx.fill();
+  // matted-fur scratch texture (deterministic)
+  const rnd = mulberry32(777);
+  ctx.strokeStyle = 'rgba(20,16,10,0.35)';
+  ctx.lineWidth = 1.4;
+  for (let i = 0; i < 34; i++) {
+    const sx = x + 16 + rnd() * (w - 32);
+    const sy = y + 38 + rnd() * (h - 84);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + 4 - rnd() * 8, sy + 6 + rnd() * 5);
+    ctx.stroke();
+  }
+  // weeping boils and scars instead of crack lines
+  ctx.fillStyle = 'rgba(126,15,42,0.5)';
+  for (const [bx2, by2] of [[x + 34, y + 52], [x + w - 40, y + 66], [x + 48, y + 92]]) {
+    ctx.beginPath();
+    ctx.arc(bx2, by2, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // hunched shoulder masses with red vent glow (the old cannons)
+  ctx.fillStyle = SEWER.furDark;
+  rr(ctx, x - 6, y + 34, 26, 30, 9); ctx.fill();
+  rr(ctx, x + w - 20, y + 34, 26, 30, 9); ctx.fill();
   glow(ctx, P.neonRed, 8);
   ctx.fillStyle = P.neonRed;
   ctx.fillRect(x - 2, y + 46, 18, 4);
   ctx.fillRect(x + w - 16, y + 46, 18, 4);
   noGlow(ctx);
 
-  // cracks
-  ctx.strokeStyle = 'rgba(10,8,18,0.5)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(x + 30, y + 40); ctx.lineTo(x + 46, y + 70); ctx.lineTo(x + 38, y + 100);
-  ctx.moveTo(x + w - 40, y + 50); ctx.lineTo(x + w - 56, y + 84);
-  ctx.stroke();
-
-  // weak-point core, pulses faster at low hp
+  // weak-point boil core, pulses faster at low hp (the shoot target)
   const hpK = 1 - b.hp / b.maxHp;
   const corePulse = 0.6 + 0.4 * Math.sin(t * (4 + hpK * 6));
+  ctx.strokeStyle = 'rgba(20,16,10,0.6)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(x + w / 2, y + 78, 14 + hpK * 3, 0, Math.PI * 2);
+  ctx.stroke();
   glow(ctx, P.neonRedBright, (16 + hpK * 14) * corePulse);
   ctx.fillStyle = P.neonRedBright;
   ctx.beginPath();
@@ -1319,15 +1595,61 @@ export function drawBoss(ctx, b, t) {
   ctx.arc(x + w / 2, y + 78, 4, 0, Math.PI * 2);
   ctx.fill();
 
-  // angular head with three red eyes
+  // rat head: rounded skull, big ears, tusks, whiskers, three mutant eyes
   const hGrad = ctx.createLinearGradient(0, y, 0, y + 32);
-  hGrad.addColorStop(0, '#79808e');
-  hGrad.addColorStop(1, '#4a5160');
-  ctx.fillStyle = hGrad;
-  rr(ctx, x + w / 2 - 34, y, 68, 32, 8);
+  hGrad.addColorStop(0, '#6a5a44');
+  hGrad.addColorStop(1, '#4a3e2e');
+  // ears first, so the skull overlaps them
+  ctx.fillStyle = '#5a4a38';
+  ctx.beginPath();
+  ctx.arc(x + w / 2 - 36, y + 6, 12, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#0c0a14';
-  rr(ctx, x + w / 2 - 28, y + 8, 56, 16, 6);
+  ctx.beginPath();
+  ctx.arc(x + w / 2 + 36, y + 6, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(168,120,110,0.45)';
+  ctx.beginPath();
+  ctx.arc(x + w / 2 - 36, y + 6, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(x + w / 2 + 36, y + 6, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = hGrad;
+  rr(ctx, x + w / 2 - 34, y, 68, 32, 14);
+  ctx.fill();
+  // snout jutting toward the player's side
+  ctx.beginPath();
+  ctx.moveTo(x + w / 2 + 20, y + 16);
+  ctx.quadraticCurveTo(x + w / 2 + 42, y + 20, x + w / 2 + 46, y + 25);
+  ctx.quadraticCurveTo(x + w / 2 + 30, y + 31, x + w / 2 + 18, y + 29);
+  ctx.closePath();
+  ctx.fill();
+  // tusks
+  ctx.fillStyle = '#e4dcc4';
+  ctx.beginPath();
+  ctx.moveTo(x + w / 2 + 30, y + 26);
+  ctx.lineTo(x + w / 2 + 33, y + 35);
+  ctx.lineTo(x + w / 2 + 37, y + 26);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x + w / 2 + 38, y + 25);
+  ctx.lineTo(x + w / 2 + 41, y + 33);
+  ctx.lineTo(x + w / 2 + 44, y + 25);
+  ctx.closePath();
+  ctx.fill();
+  // whiskers
+  ctx.strokeStyle = 'rgba(220,220,200,0.4)';
+  ctx.lineWidth = 1;
+  for (let i = -1; i <= 1; i++) {
+    ctx.beginPath();
+    ctx.moveTo(x + w / 2 + 44, y + 24);
+    ctx.lineTo(x + w / 2 + 62, y + 22 + i * 6 + Math.sin(t * 3 + i) * 1.5);
+    ctx.stroke();
+  }
+  // three mutant eyes glowing in the dark
+  ctx.fillStyle = '#160f0a';
+  rr(ctx, x + w / 2 - 28, y + 8, 56, 16, 7);
   ctx.fill();
   glow(ctx, P.neonRed, 10);
   ctx.fillStyle = P.neonRedBright;
@@ -1337,13 +1659,6 @@ export function drawBoss(ctx, b, t) {
     ctx.fill();
   }
   noGlow(ctx);
-  // horns
-  ctx.strokeStyle = P.silverMid;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(x + w / 2 - 30, y + 2); ctx.lineTo(x + w / 2 - 40, y - 14);
-  ctx.moveTo(x + w / 2 + 30, y + 2); ctx.lineTo(x + w / 2 + 40, y - 14);
-  ctx.stroke();
 
   // hit flash
   if (b.flashTimer > 0) {

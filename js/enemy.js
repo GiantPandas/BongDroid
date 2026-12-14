@@ -1,10 +1,10 @@
-// The small robots Bongdroid has to get past, plus the boss:
-//   sweeper - ground patrol, scanning eye            (stomp or zap)
-//   spiker  - sweeper with a spiked crown            (ZAP ONLY - stomping hurts!)
-//   drone   - hovering bobber with a scan cone      (stomp or zap)
-//   hopbot  - hops toward you when close            (stomp or zap)
-//   sentry  - fixed turret, fires plasma orbs       (stomp or zap)
-//   boss    - OVERSEER PRIME, the big scary robot   (zap only)
+// The gross sewer critters Bongdroid has to get past, plus the boss:
+//   sweeper - giant cockroach skittering a ground patrol  (stomp or zap)
+//   spiker  - roach wearing chitin quills                 (ZAP ONLY - stomping hurts!)
+//   drone   - sewer bat flapping + echolocating           (stomp or zap)
+//   hopbot  - mutant toad hopping toward you              (stomp or zap)
+//   sentry  - pipe rat spitting gunk orbs from a drain    (stomp or zap)
+//   boss    - OVERSEER PRIME, the mutant rat tyrant       (zap only)
 
 import { PHYSICS as PH } from './config.js';
 import { BOSS } from './config.js';

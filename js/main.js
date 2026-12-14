@@ -234,7 +234,7 @@ class Game {
       ['Embers', `${s.embers} × ${SCORE.ember}`, s.embers * SCORE.ember],
     ];
     if (s.golden > 0) rows.push(['Golden roach (hidden!)', `${s.golden} × ${SCORE.goldenRoach}`, s.golden * SCORE.goldenRoach]);
-    rows.push(['Droids stomped', `${s.stomps} × ${SCORE.stomp}`, s.stomps * SCORE.stomp]);
+    rows.push(['Critters stomped', `${s.stomps} × ${SCORE.stomp}`, s.stomps * SCORE.stomp]);
     if (s.zaps > 0) rows.push(['Droids zapped', `${s.zaps} × ${SCORE.zap}`, s.zaps * SCORE.zap]);
     const distance = this._distanceScore();
     rows.push(['Distance', `${distance} pts`, distance]);
@@ -340,7 +340,7 @@ class Game {
         }
       }
 
-      // hit a droid
+      // hit a critter
       if (!dead) {
         for (const e of this.enemies) {
           if (e.dead || !overlap(bRect, e)) continue;
@@ -357,7 +357,7 @@ class Game {
             this.stats.zaps++;
             this._addScoreText(e.x + e.w / 2, e.y - 6, `+${SCORE.zap}`, PALETTE.neonRedBright);
             this.audio.play('zap');
-            this.particles.sparks(e.x + e.w / 2, e.y + e.h / 2, 12, PALETTE.neonRedBright);
+            this.particles.sparks(e.x + e.w / 2, e.y + e.h / 2, 12, '#c2f276');
           }
           break;
         }
@@ -370,7 +370,7 @@ class Game {
           if (overlap(bRect, { x: o.x - ORB_R, y: o.y - ORB_R, w: ORB_R * 2, h: ORB_R * 2 })) {
             this.orbs.splice(j, 1);
             dead = true;
-            this.particles.sparks(o.x, o.y, 8, PALETTE.ember);
+            this.particles.sparks(o.x, o.y, 8, '#c2f276');
             break;
           }
         }
@@ -400,7 +400,7 @@ class Game {
         dead = true;
       }
       if (dead) {
-        this.particles.sparks(o.x, o.y, 6, PALETTE.ember);
+        this.particles.sparks(o.x, o.y, 6, '#8fc94e');
         this.orbs.splice(i, 1);
       }
     }
@@ -766,7 +766,7 @@ class Game {
       }
     }
 
-    // --- enemy droids: stomp or hurt ---
+    // --- sewer critters: stomp or hurt ---
     for (const e of this.enemies) {
       if (e.dead) continue;
       if (!overlap(this.player, e)) continue;
@@ -777,7 +777,7 @@ class Game {
         this.stats.stomps++;
         this._addScoreText(e.x + e.w / 2, e.y - 6, `+${SCORE.stomp}`, PALETTE.white);
         this.audio.play('stomp');
-        this.particles.sparks(e.x + e.w / 2, e.y + e.h / 2, 12, PALETTE.neonRedBright);
+        this.particles.sparks(e.x + e.w / 2, e.y + e.h / 2, 12, '#c2f276');
         this.camera.shake(4);
       } else if (this.player.hurt(e.x + e.w / 2)) {
         this._onHit();
@@ -829,7 +829,7 @@ class Game {
           grav: -10,
           life: 1.2 + Math.random(),
           size: 1.5 + Math.random() * 2,
-          color: Math.random() < 0.5 ? PALETTE.ember : PALETTE.neonRed,
+          color: Math.random() < 0.5 ? '#c2f276' : '#8fc94e',
           type: 'spark',
         });
       }
@@ -873,7 +873,7 @@ class Game {
     if (level.beacon) Art.drawBeacon(ctx, level.beacon, this.t);
     for (const em of level.embers) Art.drawEmber(ctx, em, this.t);
 
-    // droids by type
+    // critters by type
     for (const e of this.enemies) {
       if (e.type === 'sweeper' || e.type === 'spiker') Art.drawSweeper(ctx, e, this.t);
       else if (e.type === 'drone') Art.drawDrone(ctx, e, this.t);
