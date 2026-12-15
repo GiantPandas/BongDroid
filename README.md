@@ -41,9 +41,26 @@ and the game falls back to local scores.)
 Jump is variable-height (release early for a short hop), with coyote time and jump
 buffering, so it feels forgiving. The **energy blaster** zaps critters from a distance
 (+100 each) and is the *only* way to hurt the boss. Stomping critters from above also
-works (+150) — except **quill roaches**: their chitin crown makes stomping hurt, zap them
-instead. Touching a live critter (or lasers, rebar, sludge) costs a chassis cell.
-You have 3; clearing a stage repairs one.
+works (+150) — except **quill roaches** and armored **brute roaches**: their plating makes
+stomping hurt, zap them instead (brutes take two zaps). Touching a live critter (or lasers,
+rebar, sludge, geysers) costs a chassis cell. You have 3; clearing a stage repairs one.
+
+## Sewer hazards & critters
+
+The sewer fights back in more ways than one:
+
+- **Crumbling slabs** — rotten concrete that shakes apart ~0.6 s after you land on it and
+  reforms a few seconds later. Keep moving.
+- **Sweeping lasers** — beam emitters riding rusted floor tracks, sliding back and forth
+  while they cycle on/off. Time your crossing twice: once for the sweep, once for the blink.
+- **Slime geysers** — vent grates bubble as a warning, then erupt. The column hurts, but it
+  also *punts* you skyward (~200 px) — sometimes the only way over a ledge.
+- **Ceiling leeches** hang in the dark and drop the instant you pass underneath, then
+  slither after you across the floor.
+- **Brute roaches** are armored walls of chitin: two zaps to crack open (the pips above
+  their heads count down), and they charge at 2.4× patrol speed when you crowd them.
+- **Slug spitters** are stationary artillery lobbing *arcing* gunk orbs over gaps —
+  standing still is death, and so is backing into a wall they're covering.
 
 ## Scoring
 
@@ -52,8 +69,8 @@ You have 3; clearing a stage repairs one.
 | Distance covered | 1 pt per 10 px |
 | Ember pickup | +50 |
 | Golden roach (hidden, risky spot) | +420 |
-| Droid stomp | +150 |
-| Droid zapped (blaster) | +100 |
+| Critter stomp | +150 |
+| Critter zapped (blaster) | +100 |
 | Stage clear bonus | +500 per stage |
 | OVERSEER PRIME defeated | +2500 |
 | Reunion bonus (finale) | +1000 |

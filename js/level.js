@@ -1,7 +1,7 @@
 // Level data: three stages ending in the Overseer Prime arena.
 // Coordinates: y grows downward. Ground top = 620. Levels are ~7-8k x 800.
 
-import { rect } from './physics.js';
+import { rect, overlap } from './physics.js';
 import { BOSS } from './config.js';
 
 export const LEVEL_H = 800;
@@ -16,6 +16,19 @@ const LASER = (x, phase) => rect(x, 380, 10, GROUND_Y - 380, { type: 'laser', ph
 const SENTRY = (x) => ({ type: 'sentry', x, y: GROUND_Y - 34, w: 30, h: 34, range: 520, fireCooldown: 1.7 });
 const HOPBOT = (x) => ({ type: 'hopbot', x, y: GROUND_Y - 28, w: 30, h: 28, speed: 0 });
 const SPIKER = (x, min, max, speed = 100) => ({ type: 'spiker', x, y: GROUND_Y - 26, w: 36, h: 26, min, max, speed, spiky: true });
+// --- new sewer hazards & critters ---
+/** Rotten slab: shakes off when stood on, crumbles away, reforms after a few seconds. */
+const CRUMBLE = (x, y, w = 90) => rect(x, y, w, 18, { type: 'crumble', oneWay: true, state: 'idle', active: true, timer: 0 });
+/** Slime geyser vent: erupts on a cycle, punting (and hurting) anything in the column. */
+const GEYSER = (x, phase = 0, topY = GROUND_Y) => rect(x - 14, topY - 200, 28, 200, { type: 'geyser', period: 3.2, phase, onTime: 1.15 });
+/** Laser on a floor track: the beam sweeps back and forth while it cycles on/off. */
+const SWEEPLASER = (x, amp, speed, phase = 0) => rect(x, 380, 10, GROUND_Y - 380, { type: 'laser', phase, period: 2.4, onTime: 1.1, moveX: { baseX: x, amp, speed } });
+/** Leech: hangs in the dark, drops when you pass under, then slithers after you. */
+const LEECH = (x, y = 420) => ({ type: 'leech', x, y, w: 24, h: 16 });
+/** Brute roach: armored, two zaps to pop, charges when you get close. */
+const BRUTE = (x, min, max, speed = 75) => ({ type: 'brute', x, y: GROUND_Y - 34, w: 52, h: 34, min, max, speed, hp: 2 });
+/** Slug spitter: stationary gunk artillery lobbing arcs over gaps. */
+const SLUG = (x) => ({ type: 'slug', x, y: GROUND_Y - 30, w: 44, h: 30, range: 640, fireCooldown: 2.4 });
 
 /** Build a fresh level for the given stage (0..2). All state resets per call. */
 export function buildLevel(stage = 0) {
@@ -31,12 +44,12 @@ function stageOne() {
     G(0, 1000),
     G(1160, 940),
     G(2260, 240),
-    PLAT(2560, 540), PLAT(2760, 500), PLAT(2960, 540),
+    PLAT(2560, 540), CRUMBLE(2760, 500, 100), PLAT(2960, 540),
     G(3100, 300),
     rect(3480, 550, 100, 18, { type: 'moving', oneWay: true, moveY: { baseY: 550, amp: 70, speed: 1.2 } }),
     rect(3700, 540, 100, 18, { type: 'moving', oneWay: true, moveX: { baseX: 3700, amp: 100, speed: 1.0 } }),
     G(3900, 1000),
-    PLAT(5000, 560, 110), PLAT(5200, 500, 110), PLAT(5400, 440, 110),
+    PLAT(5000, 560, 110), CRUMBLE(5200, 500, 110), PLAT(5400, 440, 110),
     G(5600, 400),
     G(6000, 400, 540),
     G(6400, 1000),
@@ -53,12 +66,14 @@ function stageOne() {
   ];
 
   const enemies = [
-    { type: 'sweeper', x: 1500, y: GROUND_Y - 26, w: 36, h: 26, min: 1300, max: 1800, speed: 95 },
+    { type: 'sweeper', x: 1500, y: GROUND_Y - 26, w: 36, h: 26, min: 1300, max: 1800, speed: 105 },
+    LEECH(1450, 430),
     { type: 'drone', x: 2810, y: 396, w: 32, h: 24, minX: 2740, maxX: 2940, amp: 14, speed: 1.4 },
-    { type: 'sweeper', x: 4100, y: GROUND_Y - 26, w: 36, h: 26, min: 3950, max: 4300, speed: 110 },
+    { type: 'sweeper', x: 4100, y: GROUND_Y - 26, w: 36, h: 26, min: 3950, max: 4300, speed: 120 },
+    LEECH(4250, 420),
     { type: 'drone', x: 5120, y: 424, w: 32, h: 24, minX: 5040, maxX: 5280, amp: 26, speed: 1.6 },
     { type: 'drone', x: 5450, y: 336, w: 32, h: 24, minX: 5350, maxX: 5580, amp: 16, speed: 1.2 },
-    { type: 'sweeper', x: 6150, y: 540 - 26, w: 36, h: 26, min: 6050, max: 6350, speed: 100 },
+    { type: 'sweeper', x: 6150, y: 540 - 26, w: 36, h: 26, min: 6050, max: 6350, speed: 110 },
   ];
 
   const embers = [
@@ -96,7 +111,7 @@ function stageOne() {
   };
 }
 
-// ---------- STAGE 2: The Trail (sentries, hopbots, spikers join in) ----------
+// ---------- STAGE 2: The Trail (slugs, a brute, leeches and geysers join in) ----------
 
 function stageTwo() {
   const solids = [
@@ -107,7 +122,7 @@ function stageTwo() {
     rect(2950, 550, 100, 18, { type: 'moving', oneWay: true, moveY: { baseY: 550, amp: 70, speed: 1.2 } }),
     rect(3150, 540, 100, 18, { type: 'moving', oneWay: true, moveX: { baseX: 3150, amp: 90, speed: 1.0 } }),
     G(3300, 700),
-    PLAT(4060, 540), PLAT(4240, 500),
+    PLAT(4060, 540), CRUMBLE(4240, 500, 100),
     G(4300, 700),
     PLAT(5060, 540), PLAT(5240, 500),
     G(5400, 1600),
@@ -122,18 +137,26 @@ function stageTwo() {
     PLASMA(5000, 400),
     SPIKES(5750, 100),
     LASER(4500, 0), LASER(4750, 1.0),
+    SWEEPLASER(3650, 220, 0.9),
+    GEYSER(5180, 0.4, 680),   // erupts up through the platform pit
+    GEYSER(6050, 1.1),
   ];
 
   const enemies = [
-    SPIKER(1200, 1100, 1650),
-    { type: 'sweeper', x: 2400, y: GROUND_Y - 26, w: 36, h: 26, min: 2300, max: 2750, speed: 100 },
+    SPIKER(1200, 1100, 1650, 110),
+    { type: 'sweeper', x: 2400, y: GROUND_Y - 26, w: 36, h: 26, min: 2300, max: 2750, speed: 110 },
+    SLUG(2350),
     SENTRY(2600),
     HOPBOT(3500),
-    { type: 'sweeper', x: 4400, y: GROUND_Y - 26, w: 36, h: 26, min: 4320, max: 4900, speed: 110 },
+    { type: 'sweeper', x: 4400, y: GROUND_Y - 26, w: 36, h: 26, min: 4320, max: 4900, speed: 125 },
+    BRUTE(4600, 4400, 4950),
     { type: 'drone', x: 4600, y: 430, w: 32, h: 24, minX: 4450, maxX: 4850, amp: 20, speed: 1.5 },
+    LEECH(3600, 420),
     HOPBOT(5600),
-    SPIKER(6000, 5900, 6300, 95),
+    SPIKER(6000, 5900, 6300, 105),
+    LEECH(5500, 430),
     { type: 'drone', x: 6100, y: 470, w: 32, h: 24, minX: 6000, maxX: 6350, amp: 24, speed: 1.3 },
+    LEECH(6450, 410),
     SENTRY(6150),
   ];
 
@@ -182,12 +205,12 @@ function stageThree() {
   const solids = [
     G(0, 700),
     G(900, 600),
-    PLAT(1560, 540), PLAT(1760, 490), PLAT(1940, 540),
+    PLAT(1560, 540), CRUMBLE(1760, 490, 100), PLAT(1940, 540),
     G(2000, 700),
     rect(2770, 550, 100, 18, { type: 'moving', oneWay: true, moveY: { baseY: 550, amp: 70, speed: 1.2 } }),
     rect(2960, 540, 100, 18, { type: 'moving', oneWay: true, moveX: { baseX: 2960, amp: 80, speed: 1.0 } }),
     G(3100, 600),
-    PLAT(3760, 540), PLAT(3920, 510),
+    CRUMBLE(3760, 540, 100), PLAT(3920, 510),
     G(4000, 1600),   // gauntlet tail + boss arena floor
   ];
 
@@ -198,17 +221,24 @@ function stageThree() {
     PLASMA(3700, 300),
     SPIKES(2500, 90),
     LASER(2250, 0.4), LASER(3300, 0.8),
+    SWEEPLASER(2350, 240, 0.8),
+    SWEEPLASER(4300, 280, 0.7),
+    GEYSER(1300, 0.6),
+    GEYSER(3500, 0.9),
   ];
 
   const enemies = [
-    SPIKER(1000, 920, 1400),
+    SPIKER(1000, 920, 1400, 110),
     { type: 'drone', x: 1700, y: 420, w: 32, h: 24, minX: 1600, maxX: 1900, amp: 18, speed: 1.5 },
     HOPBOT(2200),
     SENTRY(2400),
-    { type: 'sweeper', x: 3200, y: GROUND_Y - 26, w: 36, h: 26, min: 3120, max: 3600, speed: 110 },
-    SPIKER(3400, 3150, 3650, 90),
+    BRUTE(2550, 2100, 2650),
+    { type: 'sweeper', x: 3200, y: GROUND_Y - 26, w: 36, h: 26, min: 3120, max: 3600, speed: 125 },
+    SLUG(3200),
+    SPIKER(3400, 3150, 3650, 100),
     HOPBOT(4200),
     SENTRY(4400),
+    LEECH(4350, 420),
     { type: 'drone', x: 4300, y: 450, w: 32, h: 24, minX: 4150, maxX: 4550, amp: 22, speed: 1.4 },
     { type: 'boss', x: 4900, y: GROUND_Y - 170, w: 150, h: 170, min: 4650, max: 5450, hp: BOSS.hp },
   ];
@@ -256,21 +286,48 @@ function stageThree() {
   };
 }
 
-/** Oscillate moving platforms; stores dx/dy for carrying riders. */
-export function updateMovingSolids(level, t) {
+/** Oscillate moving platforms, run crumbling-slab timers and sweep laser tracks. */
+export function updateDynamicSolids(level, t, dt = 0, player = null) {
   for (const s of level.solids) {
-    if (s.type !== 'moving') continue;
-    if (s.moveY) {
-      const ny = s.moveY.baseY + Math.sin(t * s.moveY.speed) * s.moveY.amp;
-      s.dy = ny - s.y;
-      s.dx = 0;
-      s.y = ny;
-    } else if (s.moveX) {
-      const nx = s.moveX.baseX + Math.sin(t * s.moveX.speed) * s.moveX.amp;
-      s.dx = nx - s.x;
-      s.dy = 0;
-      s.x = nx;
+    if (s.type === 'moving') {
+      if (s.moveY) {
+        const ny = s.moveY.baseY + Math.sin(t * s.moveY.speed) * s.moveY.amp;
+        s.dy = ny - s.y;
+        s.dx = 0;
+        s.y = ny;
+      } else if (s.moveX) {
+        const nx = s.moveX.baseX + Math.sin(t * s.moveX.speed) * s.moveX.amp;
+        s.dx = nx - s.x;
+        s.dy = 0;
+        s.x = nx;
+      }
+    } else if (s.type === 'crumble' && dt > 0) {
+      if (s.state === 'idle') {
+        // triggered by standing on it
+        if (player && player.onGround && player.groundSolid === s) {
+          s.state = 'shaking';
+          s.timer = 0.6;
+        }
+      } else if (s.state === 'shaking') {
+        s.timer -= dt;
+        if (s.timer <= 0) {
+          s.state = 'gone';
+          s.active = false;
+          s.timer = 3; // reforms after three seconds
+        }
+      } else if (s.state === 'gone') {
+        s.timer -= dt;
+        if (s.timer <= 0) {
+          // never reform inside the player - wait a beat instead
+          if (player && overlap(player, s)) s.timer = 0.2;
+          else { s.state = 'idle'; s.active = true; }
+        }
+      }
     }
+  }
+  // sweeping lasers slide along their floor tracks
+  for (const hz of level.hazards) {
+    if (hz.moveX) hz.x = hz.moveX.baseX + Math.sin(t * hz.moveX.speed) * hz.moveX.amp;
   }
 }
 

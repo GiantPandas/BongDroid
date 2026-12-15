@@ -1,7 +1,7 @@
 // Logic smoke tests (no browser needed): level sanity for all three stages,
 // physics, leaderboard sanitization, laser timing, music files. Run: npm test
 
-import { buildLevel, isLaserOn, updateMovingSolids, LEVEL_H, GROUND_Y } from '../js/level.js';
+import { buildLevel, isLaserOn, updateDynamicSolids, LEVEL_H, GROUND_Y } from '../js/level.js';
 import { moveAndCollide, overlap, rect } from '../js/physics.js';
 import { sanitizeName } from '../js/leaderboard.js';
 import { SCORE, GAME, MUSIC } from '../js/config.js';
@@ -99,13 +99,39 @@ test('stage 1 has exactly two moving platforms', () => {
   const movers = level.solids.filter((s) => s.type === 'moving');
   assert(movers.length === 2, `expected 2 movers, got ${movers.length}`);
   const before = movers.map((m) => ({ x: m.x, y: m.y }));
-  updateMovingSolids(level, 0.5);
-  updateMovingSolids(level, 1.3);
+  updateDynamicSolids(level, 0.5);
+  updateDynamicSolids(level, 1.3);
   movers.forEach((m, i) => {
     const moved = m.x !== before[i].x || m.y !== before[i].y;
     assert(moved, `mover ${i} did not move`);
     assert(Number.isFinite(m.dx) && Number.isFinite(m.dy), `mover ${i} delta not finite`);
   });
+});
+
+test('crumbling slab triggers underfoot, crumbles and reforms', () => {
+  const slab = rect(0, 100, 100, 18, { type: 'crumble', oneWay: true, state: 'idle', active: true, timer: 0 });
+  const level = { solids: [slab], hazards: [] };
+  const rider = { x: 40, y: 82, w: 20, h: 18, onGround: true, groundSolid: slab };
+  // standing on it for 0.6s of steps -> shaking, then gone
+  for (let i = 0; i < 10; i++) updateDynamicSolids(level, 0, 1 / 60, rider);
+  assert(slab.state === 'shaking', `expected shaking, got ${slab.state}`);
+  for (let i = 0; i < 40; i++) updateDynamicSolids(level, 0, 1 / 60, null);
+  assert(slab.state === 'gone' && slab.active === false, 'slab did not crumble');
+  // it reforms after ~3s once the rider is elsewhere
+  rider.groundSolid = null;
+  for (let i = 0; i < 200; i++) updateDynamicSolids(level, 0, 1 / 60, rider);
+  assert(slab.state === 'idle' && slab.active === true, 'slab did not reform');
+});
+
+test('sweeping laser slides along its track', () => {
+  const hz = rect(500, 380, 10, 240, { type: 'laser', phase: 0, period: 2.4, onTime: 1.1, moveX: { baseX: 500, amp: 120, speed: 1 } });
+  const level = { solids: [], hazards: [hz] };
+  updateDynamicSolids(level, 0);
+  const x0 = hz.x;
+  updateDynamicSolids(level, Math.PI / 2); // sin peaks -> far edge of the track
+  assert(Math.abs(hz.x - (500 + 120)) < 0.001, `sweeper at ${hz.x}`);
+  updateDynamicSolids(level, 0);
+  assert(Math.abs(hz.x - x0) < 0.001, 'sweeper did not return to base');
 });
 
 test('laser timing cycles on/off', () => {

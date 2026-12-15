@@ -309,8 +309,146 @@ export function drawWorldGrid(ctx, camX, levelW) {
 
 // ---------- level pieces ----------
 
+/** Rotten crumble slab: mossy concrete with exposed rebar that shakes apart underfoot. */
+function drawCrumbleSlab(ctx, s, t) {
+  const { x, y, w, h } = s;
+  if (s.state === 'gone') {
+    // ghost outline while it reforms (shimmers back in the last half second)
+    const back = Math.max(0, 1 - s.timer / 0.6);
+    if (back <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = 0.12 + 0.2 * back;
+    ctx.strokeStyle = SEWER.slime;
+    ctx.setLineDash([6, 8]);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.setLineDash([]);
+    ctx.restore();
+    return;
+  }
+  const shaking = s.state === 'shaking';
+  const jx = shaking ? Math.sin(t * 46) * 2 : 0;
+  const breakK = shaking ? 1 - Math.max(0, s.timer) / 0.6 : 0; // cracks spread as it fails
+  ctx.save();
+  ctx.translate(jx, 0);
+  // rotten slab body
+  const grad = ctx.createLinearGradient(0, y, 0, y + h);
+  grad.addColorStop(0, '#4a4636');
+  grad.addColorStop(1, '#2c2a20');
+  ctx.fillStyle = grad;
+  rr(ctx, x, y, w, h, 4);
+  ctx.fill();
+  // mossy top + slime sheen (the landing cue)
+  glow(ctx, SEWER.slime, 8);
+  ctx.fillStyle = rgba(SEWER.moss, 0.9);
+  ctx.fillRect(x + 2, y, w - 4, 2.5);
+  noGlow(ctx);
+  // exposed rebar stubs at the ends
+  ctx.strokeStyle = SEWER.rust;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(x - 5, y + h / 2); ctx.lineTo(x + 6, y + h / 2);
+  ctx.moveTo(x + w - 6, y + h / 2); ctx.lineTo(x + w + 5, y + h / 2);
+  ctx.stroke();
+  // cracks: a few fixed ones that widen as it breaks
+  ctx.strokeStyle = `rgba(10,10,6,${0.5 + breakK * 0.4})`;
+  ctx.lineWidth = 1 + breakK;
+  const cracks = [0.25, 0.5, 0.72];
+  for (const ck of cracks) {
+    const cx0 = x + w * ck;
+    ctx.beginPath();
+    ctx.moveTo(cx0, y + 1);
+    ctx.lineTo(cx0 - 3 - breakK * 4, y + h * 0.5);
+    ctx.lineTo(cx0 + 2 - breakK * 6, y + h - 1);
+    ctx.stroke();
+  }
+  // crumbs shedding while it shakes
+  if (shaking) {
+    ctx.fillStyle = '#3a3628';
+    for (let i = 0; i < 4; i++) {
+      const ph = (t * 3 + i * 0.37) % 1;
+      const px = x + w * (0.2 + i * 0.2);
+      ctx.globalAlpha = 1 - ph;
+      ctx.fillRect(px, y + h + ph * 14, 2.5, 2.5);
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
+/** Slime geyser vent: warns with bubbling, then erupts a punishing (but launchable) column. */
+export function drawGeyser(ctx, hz, t) {
+  const { x, y, w, h, period, phase = 0, onTime } = hz;
+  const cycle = (t + phase) % period;
+  const erupting = cycle < onTime;
+  const warn = !erupting && cycle > period - 0.6;
+  const ventY = y + h;          // ground line the vent sits in
+  const cx = x + w / 2;
+  // vent grate + slime puddle
+  ctx.fillStyle = SEWER.ironDark;
+  rr(ctx, cx - 18, ventY - 6, 36, 8, 3);
+  ctx.fill();
+  ctx.fillStyle = '#0c0f08';
+  for (let i = -1; i <= 1; i++) {
+    ctx.fillRect(cx + i * 10 - 2.5, ventY - 4, 5, 4);
+  }
+  ctx.fillStyle = rgba(SEWER.slime, warn || erupting ? 0.6 : 0.3);
+  ctx.beginPath();
+  ctx.ellipse(cx, ventY - 1, 22 + (warn ? Math.sin(t * 14) * 3 : 0), 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (warn) {
+    // agitated bubbles before the eruption - the fairness tell
+    for (let i = 0; i < 5; i++) {
+      const ph = (t * 1.8 + i * 0.23) % 1;
+      ctx.fillStyle = `rgba(194,242,118,${0.6 * (1 - ph)})`;
+      ctx.beginPath();
+      ctx.arc(cx + Math.sin(i * 2.4 + t * 3) * 10, ventY - 6 - ph * 26, 2 + ph * 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  if (!erupting) return;
+  // the column: k = 0..1 through the eruption window (fast rise, slow fall-off)
+  const k = cycle / onTime;
+  const reach = Math.sin(Math.min(1, k * 1.25) * Math.PI) ** 0.4;
+  const topY = ventY - h * reach;
+  glow(ctx, SEWER.slime, 18);
+  const cg = ctx.createLinearGradient(0, ventY, 0, topY);
+  cg.addColorStop(0, 'rgba(178,232,96,0.85)');
+  cg.addColorStop(0.6, 'rgba(143,201,78,0.7)');
+  cg.addColorStop(1, 'rgba(143,201,78,0.15)');
+  ctx.fillStyle = cg;
+  // wavering edges
+  ctx.beginPath();
+  ctx.moveTo(cx - w / 2, ventY);
+  for (let py = ventY; py >= topY; py -= 10) {
+    const sway = Math.sin(py * 0.08 + t * 16) * 4 * ((ventY - py) / h);
+    ctx.lineTo(cx - w / 2 - 3 + sway, py);
+  }
+  ctx.lineTo(cx + w / 2 + 3, topY);
+  for (let py = topY; py <= ventY; py += 10) {
+    const sway = Math.sin(py * 0.08 + t * 16 + 2) * 4 * ((ventY - py) / h);
+    ctx.lineTo(cx + w / 2 + 3 + sway, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  noGlow(ctx);
+  // bright core + spray at the top
+  ctx.fillStyle = 'rgba(230,255,190,0.8)';
+  ctx.fillRect(cx - 3, topY, 6, ventY - topY);
+  for (let i = 0; i < 6; i++) {
+    const a = t * 9 + i * 1.05;
+    const sx = cx + Math.cos(a) * (8 + i * 3);
+    const sy = topY + Math.sin(a * 1.3) * 6 - 4;
+    ctx.fillStyle = `rgba(194,242,118,${0.5 + 0.3 * Math.sin(t * 12 + i)})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 export function drawSolid(ctx, s, t) {
   const { x, y, w, h } = s;
+  if (s.type === 'crumble') return drawCrumbleSlab(ctx, s, t);
   // grimy concrete block, damp at the bottom
   const grad = ctx.createLinearGradient(0, y, 0, y + h);
   grad.addColorStop(0, SEWER.stoneTop);
@@ -448,6 +586,20 @@ export function drawPlasma(ctx, hz, t) {
 
 export function drawLaser(ctx, hz, t) {
   const { x, y, h, phase = 0, period = 2.4, onTime = 1.1 } = hz;
+  // rusted floor track for sweeping lasers
+  if (hz.moveX) {
+    const a = hz.moveX.baseX - hz.moveX.amp - 6;
+    const b = hz.moveX.baseX + hz.moveX.amp + 14;
+    ctx.strokeStyle = 'rgba(150,104,47,0.45)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(a, y + h + 3);
+    ctx.lineTo(b, y + h + 3);
+    ctx.stroke();
+    ctx.fillStyle = SEWER.rust;
+    ctx.fillRect(a - 3, y + h - 3, 6, 9);
+    ctx.fillRect(b - 3, y + h - 3, 6, 9);
+  }
   const cycle = (t + phase) % period;
   const on = cycle < onTime;
   const warming = !on && cycle > period - 0.5;
@@ -1495,6 +1647,306 @@ export function drawHopbot(ctx, e, t) {
     ctx.moveTo(cx + side * (w * 0.2), y + h - 6);
     ctx.lineTo(cx + side * (w * 0.26), y + h - 1);
     ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Leech: hangs from the dark on a glistening thread, drops when you pass under, then slithers. */
+export function drawLeech(ctx, e, t) {
+  const { x, y, w, h, dir, dead, deadTimer } = e;
+  const cx = x + w / 2;
+  ctx.save();
+  if (dead) {
+    const sq = Math.max(0.15, 1 - deadTimer * 4);
+    ctx.translate(cx, y + h);
+    ctx.scale(1 + (1 - sq) * 0.6, sq);
+    ctx.translate(-cx, -(y + h));
+    ctx.globalAlpha = Math.max(0, 1 - deadTimer * 2);
+  }
+  const hanging = e.state === 'hanging';
+  if (hanging) {
+    // glistening anchor thread up into the darkness
+    ctx.strokeStyle = 'rgba(143,201,78,0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, y + 2);
+    ctx.quadraticCurveTo(cx + Math.sin(t * 2 + x) * 4, y - 60, cx + Math.sin(t * 1.4 + x) * 6, y - 140);
+    ctx.stroke();
+    // swaying segmented body
+    const sway = Math.sin(t * 2.2 + x) * 3;
+    const lGrad = ctx.createLinearGradient(0, y, 0, y + h + 8);
+    lGrad.addColorStop(0, '#5a3226');
+    lGrad.addColorStop(1, '#3a1f16');
+    ctx.fillStyle = lGrad;
+    for (let i = 0; i < 3; i++) {
+      const segY = y + 2 + i * 5;
+      ctx.beginPath();
+      ctx.ellipse(cx + sway * (i + 1) * 0.4, segY + 4, 7 - i * 1.6, 6 - i * 1.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // tapering tail
+    ctx.strokeStyle = '#3a1f16';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx + sway, y + h - 2);
+    ctx.quadraticCurveTo(cx + sway * 1.6 + 4, y + h + 8, cx + sway * 2, y + h + 16);
+    ctx.stroke();
+    // wet sheen + red glint eyes
+    ctx.fillStyle = 'rgba(200,230,160,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(cx - 3 + sway * 0.4, y + 5, 3, 1.6, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    glow(ctx, P.neonRed, 5);
+    ctx.fillStyle = P.neonRedBright;
+    ctx.beginPath();
+    ctx.arc(cx - 3 + sway * 0.4, y + 8, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx + 3 + sway * 0.4, y + 8, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+    noGlow(ctx);
+    // drip falling off the tail now and then
+    const dripK = (t * 0.7 + x * 0.01) % 1;
+    if (dripK < 0.5) {
+      ctx.fillStyle = rgba(SEWER.slime, 0.5);
+      ctx.beginPath();
+      ctx.ellipse(cx + sway * 2, y + h + 16 + dripK * 30, 1.4, 2.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+  // falling / crawling: flattened wriggling slug-body
+  const face = (e.dir || 1) >= 0 ? 1 : -1;
+  const crawl = e.state === 'crawling';
+  const wig = crawl ? Math.sin(t * 9 + x) * 2 : 0;
+  const cy = y + h - 6 + (crawl ? 0 : 2);
+  const bGrad = ctx.createLinearGradient(0, cy - 8, 0, cy + 8);
+  bGrad.addColorStop(0, '#5a3226');
+  bGrad.addColorStop(1, '#33190f');
+  ctx.fillStyle = bGrad;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, w * 0.52, 7, wig * 0.06 * face, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // segment wrinkles
+  ctx.strokeStyle = 'rgba(20,10,6,0.5)';
+  ctx.lineWidth = 1.2;
+  for (let i = -1; i <= 1; i++) {
+    const sx = cx + i * 6 + wig * 0.4;
+    ctx.beginPath();
+    ctx.moveTo(sx, cy - 6);
+    ctx.quadraticCurveTo(sx + 2, cy, sx, cy + 6);
+    ctx.stroke();
+  }
+  // slime skirt under a crawling leech
+  if (crawl) {
+    ctx.fillStyle = rgba(SEWER.slime, 0.25);
+    ctx.beginPath();
+    ctx.ellipse(cx - face * 4, y + h - 1, w * 0.55, 2.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // eyes leaning the travel direction
+  glow(ctx, P.neonRed, 5);
+  ctx.fillStyle = P.neonRedBright;
+  ctx.beginPath();
+  ctx.arc(cx + face * (w * 0.3), cy - 2, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+  noGlow(ctx);
+  ctx.restore();
+}
+
+/** Brute roach: armored wall of chitin. Two zaps to crack it open; it charges when you crowd it. */
+export function drawBrute(ctx, e, t) {
+  const { x, y, w, h, dir, dead, deadTimer } = e;
+  ctx.save();
+  if (dead) {
+    const sq = Math.max(0.15, 1 - deadTimer * 4);
+    ctx.translate(x + w / 2, y + h);
+    ctx.scale(1 + (1 - sq) * 0.6, sq);
+    ctx.translate(-(x + w / 2), -(y + h));
+    ctx.globalAlpha = Math.max(0, 1 - deadTimer * 2);
+  }
+  const face = dir >= 0 ? 1 : -1;
+  const cx = x + w / 2;
+  const cy = y + h * 0.58;
+  // forward lean while lumbering/charging
+  ctx.translate(cx, cy);
+  ctx.rotate(0.05 * face);
+  ctx.translate(-cx, -cy);
+  // six heavy legs
+  ctx.strokeStyle = '#241a0e';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    for (const side of [-1, 1]) {
+      const ph = t * 8 + i * 1.5 + (side > 0 ? 0 : Math.PI) + x * 0.03;
+      const wig = Math.sin(ph) * 3;
+      const lx = cx - 14 + i * 14;
+      ctx.beginPath();
+      ctx.moveTo(lx, cy + 4);
+      ctx.lineTo(lx + wig * 0.5, y + h - 8);
+      ctx.lineTo(lx + side * 5 + wig, y + h - 1);
+      ctx.stroke();
+    }
+  }
+  // armored carapace
+  const grad = ctx.createLinearGradient(0, y, 0, y + h);
+  grad.addColorStop(0, '#4a3a22');
+  grad.addColorStop(1, '#241a0e');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.ellipse(cx - face * 3, cy, w / 2 - 1, h * 0.46, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // armor plate bands with rivets
+  ctx.strokeStyle = 'rgba(15,10,5,0.7)';
+  ctx.lineWidth = 2;
+  for (let i = -1; i <= 1; i++) {
+    const px = cx - face * 3 + i * 11;
+    ctx.beginPath();
+    ctx.moveTo(px, cy - h * 0.42);
+    ctx.quadraticCurveTo(px + face * 5, cy, px, cy + h * 0.42);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(196,138,60,0.5)'; // rust rivets
+  for (let i = -1; i <= 1; i++) {
+    ctx.beginPath();
+    ctx.arc(cx - face * 3 + i * 11 + face * 4, cy - 6, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // battle damage once cracked (hp < maxHp)
+  if (e.hp < e.maxHp) {
+    ctx.strokeStyle = 'rgba(255,84,112,0.7)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, cy - h * 0.3);
+    ctx.lineTo(cx - 2, cy - 2);
+    ctx.lineTo(cx - 9, cy + h * 0.25);
+    ctx.moveTo(cx + 6, cy - h * 0.2);
+    ctx.lineTo(cx + 10, cy + 4);
+    ctx.stroke();
+  }
+  // hit flash
+  if (e.flashTimer > 0) {
+    ctx.fillStyle = `rgba(255,255,255,${0.4 * Math.min(1, e.flashTimer * 4)})`;
+    ctx.beginPath();
+    ctx.ellipse(cx - face * 3, cy, w / 2 - 1, h * 0.46, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // head with mandibles + burning eyes
+  const hx = cx + face * (w / 2 - 8);
+  ctx.fillStyle = '#1d150a';
+  ctx.beginPath();
+  ctx.ellipse(hx, cy + 3, 8, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#3d2e1a';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath(); // mandibles
+  ctx.moveTo(hx + face * 5, cy + 2);
+  ctx.quadraticCurveTo(hx + face * 12, cy - 2, hx + face * 13, cy + 4);
+  ctx.moveTo(hx + face * 5, cy + 6);
+  ctx.quadraticCurveTo(hx + face * 12, cy + 8, hx + face * 12, cy + 12);
+  ctx.stroke();
+  glow(ctx, P.neonRed, 9);
+  ctx.fillStyle = P.neonRedBright;
+  ctx.beginPath();
+  ctx.arc(hx + face * 3, cy - 1, 2.4, 0, Math.PI * 2);
+  ctx.fill();
+  noGlow(ctx);
+  // antennae sweep forward
+  ctx.strokeStyle = '#3d2e1a';
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 2; i++) {
+    const sway = Math.sin(t * 2.8 + i * 1.9) * 4;
+    ctx.beginPath();
+    ctx.moveTo(hx, cy - 3);
+    ctx.quadraticCurveTo(hx + face * (10 + i * 5), y - 6 + i * 6 + sway, hx + face * (18 + i * 7), y + 2 + sway);
+    ctx.stroke();
+  }
+  // hp pips above: how many zaps it still has left
+  for (let i = 0; i < e.maxHp; i++) {
+    const px = cx - (e.maxHp - 1) * 5 + i * 10;
+    ctx.fillStyle = i < e.hp ? P.neonRedBright : 'rgba(255,84,112,0.25)';
+    glow(ctx, i < e.hp ? P.neonRed : 'transparent', i < e.hp ? 5 : 0);
+    ctx.beginPath();
+    ctx.arc(px, y - 10, 3, 0, Math.PI * 2);
+    ctx.fill();
+    noGlow(ctx);
+  }
+  ctx.restore();
+}
+
+/** Slug spitter: stationary gunk artillery with periscope eye stalks. */
+export function drawSlug(ctx, e, t) {
+  const { x, y, w, h, dir, dead, deadTimer } = e;
+  ctx.save();
+  if (dead) {
+    const sq = Math.max(0.15, 1 - deadTimer * 4);
+    ctx.translate(x + w / 2, y + h);
+    ctx.scale(1 + (1 - sq) * 0.6, sq);
+    ctx.translate(-(x + w / 2), -(y + h));
+    ctx.globalAlpha = Math.max(0, 1 - deadTimer * 2);
+  }
+  const face = dir >= 0 ? 1 : -1;
+  const cx = x + w / 2;
+  const charging = e.fireTimer < 0.5;
+  // slime skirt trailing behind
+  ctx.fillStyle = rgba(SEWER.slime, 0.22);
+  ctx.beginPath();
+  ctx.ellipse(cx - face * (w * 0.4), y + h - 2, w * 0.5, 3.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // bloated body
+  const sGrad = ctx.createLinearGradient(0, y, 0, y + h);
+  sGrad.addColorStop(0, charging ? '#728a4e' : '#5f7349');
+  sGrad.addColorStop(1, '#3c4a2e');
+  ctx.fillStyle = sGrad;
+  ctx.beginPath();
+  ctx.ellipse(cx, y + h * 0.62, w * 0.48, h * (charging ? 0.44 : 0.38), 0, 0, Math.PI * 2);
+  ctx.fill();
+  // wet highlight
+  ctx.fillStyle = 'rgba(210,235,170,0.22)';
+  ctx.beginPath();
+  ctx.ellipse(cx - face * 4, y + h * 0.45, w * 0.24, 2.6, -0.15 * face, 0, Math.PI * 2);
+  ctx.fill();
+  // warts
+  ctx.fillStyle = '#33401f';
+  for (const [wx, wy] of [[-10, 0.6], [-3, 0.48], [5, 0.62], [11, 0.5]]) {
+    ctx.beginPath();
+    ctx.arc(cx + wx * (w / 44), y + h * wy, 1.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // periscope eye stalks swaying toward the target
+  for (let i = 0; i < 2; i++) {
+    const bx = cx + face * (3 + i * 5);
+    const sway = Math.sin(t * 2.1 + i * 1.4) * 3;
+    const tipX = bx + face * 4 + sway;
+    const tipY = y - 4 - i * 3;
+    ctx.strokeStyle = '#4c5c36';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(bx, y + h * 0.4);
+    ctx.quadraticCurveTo(bx + face * 2, y + h * 0.1, tipX, tipY);
+    ctx.stroke();
+    glow(ctx, P.neonRed, 6);
+    ctx.fillStyle = P.neonRedBright;
+    ctx.beginPath();
+    ctx.arc(tipX, tipY - 2, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    noGlow(ctx);
+  }
+  // mouth slit on the target side; gunk welling up before a lob
+  const mx = cx + face * (w * 0.42);
+  ctx.fillStyle = '#1d2412';
+  ctx.beginPath();
+  ctx.ellipse(mx, y + h * 0.66, 3.4, 2.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (charging) {
+    const a = 1 - e.fireTimer / 0.5;
+    glow(ctx, SEWER.slime, 12 * a);
+    ctx.fillStyle = `rgba(178,232,96,${0.75 * a})`;
+    ctx.beginPath();
+    ctx.arc(mx + face * 3, y + h * 0.66, 2.5 + 2.5 * a, 0, Math.PI * 2);
+    ctx.fill();
+    noGlow(ctx);
   }
   ctx.restore();
 }

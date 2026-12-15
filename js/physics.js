@@ -8,9 +8,10 @@ export function overlap(a, b) {
 /**
  * Move a body (rect with vx, vy) by dt seconds, resolving against solids.
  * Mutates the body: x, y, vx, vy, onGround, groundSolid.
+ * Solids with `active: false` (e.g. a crumbled slab mid-reform) are ignored.
  * @param {object} body  {x, y, w, h, vx, vy, onGround, groundSolid}
  * @param {number} dt
- * @param {Array<object>} solids  rect-ish {x, y, w, h, oneWay?}
+ * @param {Array<object>} solids  rect-ish {x, y, w, h, oneWay?, active?}
  */
 export function moveAndCollide(body, dt, solids) {
   const prevBottom = body.y + body.h;
@@ -20,6 +21,7 @@ export function moveAndCollide(body, dt, solids) {
   // --- X axis ---
   body.x += body.vx * dt;
   for (const s of solids) {
+    if (s.active === false) continue;
     if (s.oneWay) continue;
     if (!overlap(body, s)) continue;
     if (body.vx > 0) body.x = s.x - body.w;
@@ -30,6 +32,7 @@ export function moveAndCollide(body, dt, solids) {
   // --- Y axis ---
   body.y += body.vy * dt;
   for (const s of solids) {
+    if (s.active === false) continue;
     if (!overlap(body, s)) continue;
     if (s.oneWay) {
       // only land on it when falling onto its top from above

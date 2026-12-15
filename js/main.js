@@ -9,7 +9,7 @@ import { AudioEngine } from './audio.js';
 import { MusicPlayer } from './music.js';
 import { Particles } from './particles.js';
 import { Camera } from './camera.js';
-import { buildLevel, updateMovingSolids, isLaserOn, GROUND_Y } from './level.js';
+import { buildLevel, updateDynamicSolids, isLaserOn, GROUND_Y } from './level.js';
 import { Player } from './player.js';
 import { Enemy } from './enemy.js';
 import { Hud } from './hud.js';
@@ -352,12 +352,18 @@ class Game {
             this.particles.sparks(b.x, b.y, 10, PALETTE.neonRedBright);
             if (downed) this._onBossDefeated(e);
           } else {
-            e.dead = true;
-            e.deadTimer = 0;
-            this.stats.zaps++;
-            this._addScoreText(e.x + e.w / 2, e.y - 6, `+${SCORE.zap}`, PALETTE.neonRedBright);
-            this.audio.play('zap');
-            this.particles.sparks(e.x + e.w / 2, e.y + e.h / 2, 12, '#c2f276');
+            const downed = e.hit(); // brutes crack on the first zap, then pop
+            if (downed) {
+              this.stats.zaps++;
+              this._addScoreText(e.x + e.w / 2, e.y - 6, `+${SCORE.zap}`, PALETTE.neonRedBright);
+              this.audio.play('zap');
+              this.particles.sparks(e.x + e.w / 2, e.y + e.h / 2, 12, '#c2f276');
+            } else {
+              // armor cracked but the brute lives - spit and shake it loose
+              this.audio.play('zap');
+              this.camera.shake(2);
+              this.particles.sparks(b.x, b.y, 6, '#dfe3ea');
+            }
           }
           break;
         }
@@ -386,6 +392,7 @@ class Game {
       const o = this.orbs[i];
       o.life -= dt;
       o.x += o.vx * dt;
+      o.vy += (o.grav || 0) * dt; // slug gunk lobs in arcs
       o.y += o.vy * dt;
       let dead = o.life <= 0;
       const oRect = { x: o.x - ORB_R, y: o.y - ORB_R, w: ORB_R * 2, h: ORB_R * 2 };
@@ -406,9 +413,9 @@ class Game {
     }
   }
 
-  /** Enemy hook: sentries and the boss fire plasma orbs. */
-  _spawnOrb(x, y, vx, vy) {
-    if (this.orbs.length < 40) this.orbs.push({ x, y, vx, vy, r: ORB_R, life: 4 });
+  /** Enemy hook: pipe rats, slugs and the boss fire gunk orbs (optional gravity). */
+  _spawnOrb(x, y, vx, vy, grav = 0) {
+    if (this.orbs.length < 40) this.orbs.push({ x, y, vx, vy, grav, r: ORB_R, life: 5 });
   }
 
   _enemyCtx() {
@@ -418,7 +425,7 @@ class Game {
       hooks: {
         audio: this.audio,
         particles: this.particles,
-        spawnOrb: (x, y, vx, vy) => this._spawnOrb(x, y, vx, vy),
+        spawnOrb: (x, y, vx, vy, grav) => this._spawnOrb(x, y, vx, vy, grav),
       },
     };
   }
@@ -712,7 +719,7 @@ class Game {
     const level = this.level;
     this.stats.elapsed += dt;
 
-    updateMovingSolids(level, this.t);
+    updateDynamicSolids(level, this.t, dt, this.player);
     this.particles.update(dt);
     this.player.update(dt, input, level, { audio: this.audio, particles: this.particles });
 
@@ -796,6 +803,16 @@ class Game {
           this._onHit();
           if (this.state === 'playing') this._fellInPit();
         }
+      } else if (hz.type === 'geyser') {
+        // erupting slime column: catches you, hurts you, and punts you skyward
+        const cycle = (this.t + (hz.phase || 0)) % hz.period;
+        if (cycle < hz.onTime && overlap(this.player, hz) && this.player.hurt(hz.x + hz.w / 2)) {
+          this.player.vy = -PH.geyserBoost;
+          this.player.jumpCutApplied = true; // don't let a held jump cut the punt short
+          this._onHit();
+          this.audio.play('jump');
+          this.particles.sparks(this.player.centerX, this.player.y + this.player.h, 14, '#8fc94e');
+        }
       }
     }
 
@@ -876,11 +893,17 @@ class Game {
     // critters by type
     for (const e of this.enemies) {
       if (e.type === 'sweeper' || e.type === 'spiker') Art.drawSweeper(ctx, e, this.t);
+      else if (e.type === 'brute') Art.drawBrute(ctx, e, this.t);
       else if (e.type === 'drone') Art.drawDrone(ctx, e, this.t);
       else if (e.type === 'hopbot') Art.drawHopbot(ctx, e, this.t);
+      else if (e.type === 'leech') Art.drawLeech(ctx, e, this.t);
+      else if (e.type === 'slug') Art.drawSlug(ctx, e, this.t);
       else if (e.type === 'sentry') Art.drawSentry(ctx, e, this.t);
       else if (e.type === 'boss') Art.drawBoss(ctx, e, this.t);
     }
+
+    // slime geysers vent from the floor
+    for (const hz of level.hazards) if (hz.type === 'geyser') Art.drawGeyser(ctx, hz, this.t);
 
     // projectiles
     for (const b of this.bolts) Art.drawBolt(ctx, b);

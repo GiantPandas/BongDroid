@@ -16,6 +16,7 @@ export const PHYSICS = {
   stompBounce: 560,       // px/s bounce after stomping a droid
   hurtKnockback: 320,
   hurtInvulnTime: 1.6,
+  geyserBoost: 950,           // upward punt when a slime geyser catches you
 };
 
 export const SCORE = {
